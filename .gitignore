@@ -1,0 +1,19 @@
+# Dữ liệu (lake, mẫu) không đưa lên GitHub
+lake/
+data_sample/
+reports/quality/*.csv
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Spark
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Bí mật
+.env
+*.env
