@@ -2,6 +2,10 @@ data/counter.json
 .env
 __pycache__/
 *.pyc
-.venv/
 .DS_Store
+
+# Python venv (cua may local)
+.venv/
+
+# Huong dan TV4 (giu o may local)
 HUONG_DAN_TV4.md
