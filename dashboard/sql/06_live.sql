@@ -7,28 +7,34 @@
 -- Live không có tên đường → JOIN dim_osm_way để lấy tên + toạ độ.
 -- Hai chiều của cùng tuyến bị trùng chỗ trên bản đồ → gộp bằng MAX.
 --
+-- LƯU Ý KIỂU DỮ LIỆU: trong traffic_live, cột `date` là STRING (khác
+-- traffic_gold nơi `date` là DATE) nên so sánh bằng chuỗi ISO 'YYYY-MM-DD'
+-- (FORMAT_DATE '%F') — sắp xếp chữ = sắp xếp thời gian, đúng tuyệt đối.
+--
 -- Save results → CSV → lưu thành dashboard/data/live.csv
 -- (Dashboard HTML tự tải lại file này mỗi 5 phút; Looker Studio dùng
 --  Custom query dưới đây với Data freshness = mức ngắn nhất.)
 --
--- Kiểm tra traffic_live có dữ liệu chưa (chạy riêng nếu cần, gần như miễn phí):
+-- Kiểm tra traffic_live có dữ liệu chưa + xem kiểu cột (gần như miễn phí):
 --   SELECT COUNT(*) AS so_dong,
---          FORMAT_TIMESTAMP('%d/%m %H:%M', MAX(ts_5min), 'Asia/Ho_Chi_Minh') AS moi_nhat
+--          MAX(ts_5min) AS moi_nhat
 --   FROM traffic_live.way_live_5min
---   WHERE date >= DATE_SUB(CURRENT_DATE('Asia/Ho_Chi_Minh'), INTERVAL 1 DAY);
+--   WHERE date >= FORMAT_DATE('%F', DATE_SUB(CURRENT_DATE('Asia/Ho_Chi_Minh'), INTERVAL 1 DAY));
+--   SELECT column_name, data_type FROM traffic_live.INFORMATION_SCHEMA.COLUMNS
+--   WHERE table_name = 'way_live_5min' ORDER BY ordinal_position;
 -- Nếu trả 0 dòng → traffic_live chưa có dữ liệu, báo TV3.
 -- =====================================================================
 
 SELECT f.osm_way_id,
        ANY_VALUE(d.name) AS ten_duong,
        ROUND(MAX(f.congestion_fused), 3) AS congestion,
-       FORMAT_TIMESTAMP('%d/%m %H:%M', MAX(f.ts_5min), 'Asia/Ho_Chi_Minh') AS luc,
+       FORMAT_TIMESTAMP('%d/%m %H:%M', SAFE_CAST(MAX(f.ts_5min) AS TIMESTAMP), 'Asia/Ho_Chi_Minh') AS luc,
        ANY_VALUE(ST_ASTEXT(ST_GEOGFROMGEOJSON(
          CONCAT('{"type":"LineString","coordinates":', d.coords_json, '}'),
          make_valid => TRUE))) AS wkt
 FROM traffic_live.way_live_5min f
 JOIN traffic_silver.dim_osm_way d USING (osm_way_id)
-WHERE f.date >= DATE_SUB(CURRENT_DATE('Asia/Ho_Chi_Minh'), INTERVAL 1 DAY)
+WHERE f.date >= FORMAT_DATE('%F', DATE_SUB(CURRENT_DATE('Asia/Ho_Chi_Minh'), INTERVAL 1 DAY))
   AND f.ts_5min = (SELECT MAX(ts_5min) FROM traffic_live.way_live_5min
-                   WHERE date >= DATE_SUB(CURRENT_DATE('Asia/Ho_Chi_Minh'), INTERVAL 1 DAY))
+                   WHERE date >= FORMAT_DATE('%F', DATE_SUB(CURRENT_DATE('Asia/Ho_Chi_Minh'), INTERVAL 1 DAY)))
 GROUP BY 1;
