@@ -1,6 +1,6 @@
 # Dashboard Giao thông Hà Nội — TV4
 
-Dashboard 5 trang đúng theo **mục 6 của `HUONG_DAN_TV4.md`**: Tổng quan · Theo giờ · Top tuyến · Bản đồ · So sánh nguồn.
+Dashboard **6 trang** theo `HUONG_DAN_TV4.md` (mục 6 + mục 8/việc 6): Tổng quan · Theo giờ · Top tuyến · Bản đồ · So sánh nguồn · **Hiện tại** (traffic_live).
 
 Chạy hoàn toàn phía máy bạn (không cần server, không tốn quota BigQuery khi xem).
 Dashboard hiện đang chạy **dữ liệu DEMO** — làm các bước dưới đây để nối dữ liệu thật từ BigQuery.
@@ -40,6 +40,7 @@ Chạy lần lượt `sql/01…05`, sau mỗi câu bấm **Save results → CSV 
 | `03_top_duong.sql` | `data/top_duong.csv` | Xếp hạng đường tắc (trang Top tuyến) |
 | `04_ban_do_cao_diem.sql` | `data/ban_do_cao_diem.csv` | ~6.300 tuyến có hình WKT (trang Bản đồ) |
 | `05_so_sanh_nguon.sql` | `data/so_sanh_nguon.csv` | TomTom vs HERE (trang So sánh nguồn) |
+| `06_live.sql` | `data/live.csv` | Mốc 5 phút mới nhất từ `traffic_live` (trang Hiện tại) |
 
 ### Bước 3 — Tắt cờ DEMO
 Xoá `data/_meta.json` (hoặc sửa `"demo": false`) để bỏ nhãn DEMO trên dashboard.
@@ -66,6 +67,7 @@ Dashboard HTML này dùng làm **bản mẫu tham khảo** (bố cục, màu s�
 | 3. Top tuyến | bảng `traffic_viz.top_duong` |
 | 4. Bản đồ | bảng `traffic_viz.ban_do_cao_diem` — biểu đồ **Google Maps** với `geom`; nếu không vẽ được đường, dùng bubble map theo điểm giữa (SQL câu (d) mục 4 của hướng dẫn) |
 | 5. So sánh nguồn | **Custom query** = `sql/05_so_sanh_nguon.sql` |
+| 6. Hiện tại | **Custom query** = `sql/06_live.sql` (sửa 3 chỗ theo mục 8 của hướng dẫn). Data freshness của nguồn này chọn **mức ngắn nhất** |
 
 Bộ màu 4 mức dùng chung: thoảng `#1F9D55` · đông `#C9A000` · ùn `#E07A00` · tắc `#C00000`.
 

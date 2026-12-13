@@ -22,14 +22,17 @@ const HIGHWAY_VI = {
   unclassified: "Đường khác", living_street: "Đường nội bộ",
 };
 
-const DATA = { daily: [], heatmap: [], top: [], map: [], nguon: [] };
+const DATA = { daily: [], heatmap: [], top: [], map: [], nguon: [], live: [] };
 const FILE_NAMES = {
   daily: "daily.csv",
   heatmap: "heatmap.csv",
   top: "top_duong.csv",
   map: "ban_do_cao_diem.csv",
   nguon: "so_sanh_nguon.csv",
+  live: "live.csv",
 };
+/* File tuỳ chọn: thiếu thì chỉ trang tương ứng báo trống, không chặn dashboard */
+const OPTIONAL_FILES = new Set(["live"]);
 
 /* ---------- Tiện ích ---------- */
 function fmt(v, digits = 3) {
@@ -95,7 +98,7 @@ async function loadAll() {
   const missing = [];
   for (const r of results) {
     if (r.status === "fulfilled") DATA[r.value[0]] = r.value[1];
-    else missing.push(r.reason.message);
+    else if (!OPTIONAL_FILES.has(r.reason.message)) missing.push(r.reason.message);
   }
   return missing;
 }
@@ -126,6 +129,12 @@ function normalize() {
     gio: +r.gio, tomtom: num(r.tomtom),
     here_hieu_chinh: num(r.here_hieu_chinh), hop_nhat: num(r.hop_nhat),
   })).sort((a, b) => a.gio - b.gio);
+
+  DATA.live = DATA.live.map(r => ({
+    osm_way_id: r.osm_way_id, ten_duong: r.ten_duong,
+    congestion: num(r.congestion), luc: r.luc || "",
+    wkt: (r.wkt || "").trim(),
+  })).filter(r => r.wkt);
 }
 
 /* ---------- Overlay ---------- */
@@ -179,7 +188,7 @@ async function readFiles(fileList) {
 }
 
 /* ---------- Điều hướng tab ---------- */
-const PAGE_IDS = ["tongquan", "theogio", "toptuyen", "ban_do", "nguon"];
+const PAGE_IDS = ["tongquan", "theogio", "toptuyen", "ban_do", "nguon", "hientai"];
 function activatePage(id) {
   if (!PAGE_IDS.includes(id)) return;
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.page === id));
@@ -189,6 +198,14 @@ function activatePage(id) {
     if (!mapObj) initMap();
     window.__map.invalidateSize();
     if (mapDirty) drawMap();
+  }
+  if (id === "hientai") {
+    startLiveTimer();
+    if (DATA.live.length) {
+      initMapLive();
+      mapLive.invalidateSize();
+      drawLive();
+    }
   }
   // Chart.js không vẽ được dữ liệu nếu được tạo lúc tab còn ẩn → vẽ lại khi mở tab
   if (id === "toptuyen") renderTop();
@@ -442,6 +459,76 @@ function renderNguon() {
   });
 }
 
+/* ============================================================
+   TRANG 6 — HIỆN TẠI (traffic_live)
+   ============================================================ */
+let mapLive = null, mapLiveLayers = null, liveFitDone = false, liveTimer = null;
+
+function initMapLive() {
+  if (mapLive) return;
+  mapLive = L.map("map-live", { preferCanvas: true }).setView([21.028, 105.834], 12);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: "© OpenStreetMap",
+  }).addTo(mapLive);
+  mapLiveLayers = L.layerGroup().addTo(mapLive);
+  document.getElementById("live-refresh").addEventListener("click", refreshLive);
+}
+
+function drawLive() {
+  if (!mapLiveLayers) return;
+  mapLiveLayers.clearLayers();
+  const bounds = [];
+  for (const r of DATA.live) {
+    const latlngs = parseWKT(r.wkt);
+    if (!latlngs) continue;
+    const v = r.congestion;
+    L.polyline(latlngs, { color: v === null ? "#94a3b8" : scaleColor(v), weight: 3.5, opacity: 0.9 })
+      .bindPopup(
+        `<b>${r.ten_duong || "(không tên)"}</b><br>` +
+        `Hiện tại: <b>${fmt(v)}</b> (${levelOf(v).name})` +
+        `<br><span style="color:#64748b">osm_way_id ${r.osm_way_id}</span>`
+      )
+      .addTo(mapLiveLayers);
+    bounds.push(...latlngs);
+  }
+  if (bounds.length && !liveFitDone) {
+    mapLive.fitBounds(bounds, { padding: [20, 20] });
+    liveFitDone = true;
+  }
+}
+
+function renderHienTai() {
+  const empty = document.getElementById("live-empty");
+  if (!DATA.live.length) {
+    empty.hidden = false;
+    document.getElementById("map-live").style.display = "none";
+    document.getElementById("live-time").textContent = "–";
+    return;
+  }
+  empty.hidden = true;
+  document.getElementById("map-live").style.display = "";
+  document.getElementById("live-time").textContent = "⏱ " + (DATA.live[0].luc || "–");
+  if (mapLive) drawLive(); // map chưa init thì activatePage sẽ lo khi mở tab
+}
+
+/* Tự tải lại live.csv mỗi 5 phút + nút làm mới */
+async function refreshLive() {
+  try {
+    const res = await fetch(`data/${FILE_NAMES.live}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const rows = parseCSV(await res.text());
+    if (!rows.length) return;
+    DATA.live = rows;
+    normalize();
+    renderHienTai();
+  } catch { /* file:// hoặc lỗi mạng — bỏ qua lượt này */ }
+}
+
+function startLiveTimer() {
+  if (liveTimer) return;
+  liveTimer = setInterval(refreshLive, 5 * 60 * 1000);
+}
+
 /* ---------- Khởi động ---------- */
 function renderAll() {
   renderTongQuan();
@@ -449,6 +536,7 @@ function renderAll() {
   renderTop();
   renderBanDo();
   renderNguon();
+  renderHienTai();
 }
 
 async function init() {

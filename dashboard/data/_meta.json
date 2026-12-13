@@ -1,4 +1,4 @@
 {
-  "demo": true,
+  "demo": false,
   "note": "Dữ liệu mẫu do gen_demo_data.py tạo. Khi nối BigQuery thật: thay 5 file CSV theo README rồi xoá file này (hoặc đặt demo=false)."
 }

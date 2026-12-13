@@ -23,6 +23,7 @@
     <button class="tab" data-page="toptuyen">3. Top tuyến</button>
     <button class="tab" data-page="ban_do">4. Bản đồ</button>
     <button class="tab" data-page="nguon">5. So sánh nguồn</button>
+    <button class="tab" data-page="hientai">6. Hiện tại</button>
   </nav>
 </header>
 
@@ -118,6 +119,32 @@
       <h2>TomTom vs HERE trên cùng tuyến (HERE đã hiệu chỉnh về thang TomTom)</h2>
       <div class="chart-box tall"><canvas id="chart-nguon"></canvas></div>
       <p class="muted" id="nguon-note"></p>
+    </div>
+  </section>
+
+  <!-- ============ TRANG 6: HIỆN TẠI ============ -->
+  <section id="page-hientai" class="page">
+    <div class="panel map-panel">
+      <div class="toolbar">
+        <span id="live-time" class="live-time">–</span>
+        <span class="muted">Mốc 5 phút mới nhất từ <code>traffic_live</code> · tự tải lại mỗi 5 phút</span>
+        <button id="live-refresh" class="btn-secondary">↻ Làm mới</button>
+      </div>
+      <div id="live-empty" class="empty-box" hidden>
+        <p><b>Chưa có dữ liệu live.</b></p>
+        <ol>
+          <li>Mở BigQuery Studio, chạy <code>dashboard/sql/06_live.sql</code> — nếu trả 0 dòng thì <code>traffic_live</code> chưa có dữ liệu (báo TV3).</li>
+          <li>Có kết quả thì <b>Save results → CSV (local file)</b>, lưu thành <code>dashboard/data/live.csv</code>.</li>
+          <li>Bấm <b>↻ Làm mới</b> ở trên.</li>
+        </ol>
+      </div>
+      <div id="map-live"></div>
+      <div class="legend-map">
+        <span class="lg"><i style="background:#1F9D55"></i> Thoảng &lt; 0,2</span>
+        <span class="lg"><i style="background:#C9A000"></i> Đông 0,2–0,4</span>
+        <span class="lg"><i style="background:#E07A00"></i> Ùn 0,4–0,6</span>
+        <span class="lg"><i style="background:#C00000"></i> Tắc ≥ 0,6</span>
+      </div>
     </div>
   </section>
 

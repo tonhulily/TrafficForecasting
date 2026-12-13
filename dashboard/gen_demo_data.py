@@ -120,6 +120,20 @@ with open(f"{OUT}/so_sanh_nguon.csv", "w", newline="") as f:
         hr = round(clamp(v * (1.03 if gio > 9 else 0.96) + random.gauss(0, 0.012)), 3)
         w.writerow([gio, tt, hr, round((tt + hr) / 2, 3)])
 
+# ---------- 6. live.csv (demo) ----------
+now = datetime.datetime.now().strftime("%d/%m %H:%M")
+with open(f"{OUT}/live.csv", "w", newline="") as f:
+    w = csv.writer(f); w.writerow(["osm_way_id","ten_duong","congestion","luc","wkt"])
+    for name, (la1, lo1), (la2, lo2), *_ in corridors:
+        for i in range(random.randint(2, 4)):
+            t0 = random.random(); t1 = min(t0 + random.uniform(0.05, 0.15), 1)
+            pts = [((la1 + (la2 - la1) * t) + random.gauss(0, 0.0006),
+                    (lo1 + (lo2 - lo1) * t) + random.gauss(0, 0.0006))
+                   for t in (t0, (t0 + t1) / 2, t1)]
+            wkt = "LINESTRING(" + ", ".join(f"{lo:.6f} {la:.6f}" for la, lo in pts) + ")"
+            w.writerow([random.randint(100000, 999999), name,
+                        round(clamp(random.gauss(0.35, 0.2)), 3), now, wkt])
+
 # ---------- _meta.json ----------
 with open(f"{OUT}/_meta.json", "w") as f:
     json.dump({"demo": True,
