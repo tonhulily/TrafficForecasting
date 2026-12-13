@@ -20,3 +20,6 @@ derby.log
 
 # Huong dan TV4 (giu o may local)
 HUONG_DAN_TV4.md
+
+# Log cua script export dinh ky
+dashboard/export.log

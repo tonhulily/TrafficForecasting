@@ -56,6 +56,37 @@ python3 -m http.server 8000
 ### Bước 5 — Cập nhật định kỳ
 Sau khi lịch 05:00 chạy, chỉ cần lặp lại **Bước 2** (xuất đè 5 file CSV) khi muốn số liệu mới.
 
+## Cập nhật tự động (không cần xuất tay)
+
+Dùng `export_bigquery.py` — script chạy trên máy bạn, đọc SQL trong `dashboard/sql/` và đè CSV.
+Dashboard (trang 6) tự đọc lại `live.csv` mỗi 5 phút → bản đồ "Hiện tại" tươi theo nhịp của `traffic_live`.
+
+**Chuẩn bị một lần:**
+```bash
+# 1. Cài Google Cloud CLI: https://cloud.google.com/sdk/docs/install
+# 2. Đăng nhập bằng tài khoản được nhóm cấp quyền (mở trình duyệt):
+gcloud auth application-default login
+# 3. Cài thư viện (đã cài sẵn trong .venv của dự án):
+.venv/bin/pip install google-cloud-bigquery
+```
+
+**Chạy thử:**
+```bash
+.venv/bin/python dashboard/export_bigquery.py --live   # chỉ live.csv
+.venv/bin/python dashboard/export_bigquery.py --all    # cả 6 file
+```
+Kết quả in ra `OK daily.csv: N dòng`…; lỗi hoặc 0 dòng thì **giữ file cũ**, không đè.
+
+**Đặt lịch (cron):** `crontab -e` rồi thêm (đổi `<user>` thành tên máy bạn):
+```cron
+*/5 * * * * cd /home/<user>/Project/TrafficForecasting && .venv/bin/python dashboard/export_bigquery.py --live >> dashboard/export.log 2>&1
+30 6 * * *  cd /home/<user>/Project/TrafficForecasting && .venv/bin/python dashboard/export_bigquery.py --static >> dashboard/export.log 2>&1
+```
+→ live.csv tươi mỗi 5 phút, 5 file tĩnh tươi mỗi sáng. Xem nhật ký: `dashboard/export.log`.
+
+**Lưu ý:** script chỉ **đọc** BigQuery (không ghi), mỗi lần chạy quét vài MB (trong hạn miễn phí).
+Mức tươi cuối cùng phụ thuộc nhịp TV3 nạp `traffic_live` vào BigQuery (hiện mỗi giờ, phút 37).
+
 ## Chuyển sang Looker Studio (bản chính thức để nộp)
 
 Dashboard HTML này dùng làm **bản mẫu tham khảo** (bố cục, màu sắc, cách tính). Bản nộp nhóm vẫn là link Looker Studio theo mục 6 của hướng dẫn — mỗi trang của HTML tương ứng 1 trang Looker Studio:
