@@ -17,3 +17,6 @@ derby.log
 # Bí mật
 .env
 *.env
+
+# Huong dan TV4 (giu o may local)
+HUONG_DAN_TV4.md
