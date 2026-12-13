@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Bản đồ tĩnh — TV4</title>
+<link rel="stylesheet" href="css/vendor_leaflet.css">
+<style>
+  html, body { margin: 0; padding: 0; }
+  #map { width: 100vw; height: 100vh; background: #e8eef2; }
+  .box {
+    position: absolute; z-index: 1000;
+    background: rgba(255,255,255,.93);
+    border: 1px solid #cbd5e1; border-radius: 8px;
+    padding: 10px 14px; font-family: "Segoe UI", system-ui, sans-serif;
+  }
+  #title { top: 14px; left: 14px; }
+  #title h1 { margin: 0 0 2px; font-size: 21px; color: #0f172a; }
+  #title p { margin: 0; font-size: 12.5px; color: #475569; }
+  #legend { bottom: 16px; left: 14px; font-size: 13px; color: #0f172a; }
+  #legend .row { display: flex; align-items: center; gap: 7px; margin: 3px 0; }
+  #legend i { width: 26px; height: 4px; border-radius: 2px; display: inline-block; }
+  #credit { bottom: 16px; right: 14px; font-size: 11px; color: #475569; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="box" id="title">
+  <h1 id="t-main">Bản đồ tắc đường Hà Nội</h1>
+  <p id="t-sub">Trung bình ngày thường, 14 ngày gần nhất · Nguồn: traffic_viz.ban_do_cao_diem (BigQuery)</p>
+</div>
+<div class="box" id="legend">
+  <b>Chỉ số tắc 0–1 (0 thông thoáng, 1 tắc hẳn)</b>
+  <div class="row"><i style="background:#1F9D55"></i> Thoảng &lt; 0,2</div>
+  <div class="row"><i style="background:#C9A000"></i> Đông 0,2–0,4</div>
+  <div class="row"><i style="background:#E07A00"></i> Ùn 0,4–0,6</div>
+  <div class="row"><i style="background:#C00000"></i> Tắc ≥ 0,6</div>
+</div>
+<div class="box" id="credit">© OpenStreetMap contributors</div>
+
+<script src="js/vendor/leaflet.js?v=2"></script>
+<script>
+"use strict";
+const params = new URLSearchParams(location.search);
+const mode = params.get("mode") === "chieu" ? "chieu" : "sang";
+document.getElementById("t-main").textContent =
+  "Bản đồ tắc đường Hà Nội — Cao điểm " + (mode === "sang" ? "sáng (7–9h)" : "chiều (17–19h)");
+document.title = "Cao điểm " + mode;
+
+const C = [["#1F9D55", 0.2], ["#C9A000", 0.4], ["#E07A00", 0.6], ["#C00000", 1.01]];
+function mau(v) {
+  if (v === null || isNaN(v)) return "#94a3b8";
+  for (const [c, nguong] of C) if (v < nguong) return c;
+  return "#C00000";
+}
+function parseWKT(wkt) {
+  const m = wkt.match(/LINESTRING\s*\((.*)\)/i);
+  return m ? m[1].split(",").map(p => p.trim().split(/\s+/).map(Number).reverse()) : null;
+}
+function parseCSV(text) {
+  const rows = []; let row = [], f = "", inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else inQ = false; } else f += c; }
+    else if (c === '"') inQ = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; }
+    else if (c !== "\r") f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); rows.push(row); }
+  const head = rows[0].map(h => h.trim());
+  return rows.slice(1).filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
+}
+
+const map = L.map("map", {
+  zoomControl: false, dragging: false, scrollWheelZoom: false,
+  doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false,
+  attributionControl: false, preferCanvas: true,
+});
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
+const layer = L.layerGroup().addTo(map);
+
+// Khung nhìn nội thành — cố định để 2 bản đồ (sáng/chiều) so sánh được
+map.fitBounds([[20.993, 105.790], [21.048, 105.880]]);
+
+fetch("data/ban_do_cao_diem.csv", { cache: "no-store" })
+  .then(r => r.text())
+  .then(t => {
+    const key = mode === "sang" ? "tac_sang" : "tac_chieu";
+    for (const r of parseCSV(t)) {
+      const latlngs = parseWKT((r.wkt || "").trim());
+      if (!latlngs) continue;
+      const v = parseFloat(r[key]);
+      L.polyline(latlngs, {
+        color: isNaN(v) ? "#94a3b8" : mau(v),
+        weight: 4, opacity: 0.92,
+      }).addTo(layer);
+    }
+  });
+</script>
+</body>
+</html>
