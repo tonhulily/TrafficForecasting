@@ -55,12 +55,22 @@ def num(s):
         return None
 
 # ---------- Đọc dữ liệu ----------
+# Ngày hôm nay theo giờ Việt Nam. Batch nạp dữ liệu lúc 07:00 nên chỉ các ngày
+# TRƯỚC hôm nay là trọn vẹn — tự suy ra từ ngày hiện tại, không ghi cứng ngày nào.
+hom_nay = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7))).date().isoformat()
 daily = [r for r in doc("daily.csv") if r["date"] not in NGAY_NGOAI_LE
-         and r["date"] <= "2026-12-12"]  # bỏ ngày cuối chưa trọn (nạp ~04:00)
+         and r["date"] < hom_nay        # bỏ hôm nay (chưa trọn — chỉ có dữ liệu ban đêm)
+         and num(r["tac_tb"]) is not None]  # bỏ dòng không dùng được (CSV cũ có ngày dở dang)
 for r in daily:
     r["tac_tb"] = num(r["tac_tb"]); r["tac_cao_diem"] = num(r["tac_cao_diem"])
     r["ti_le_tac"] = num(r["ti_le_tac"]); r["so_tuyen"] = num(r["so_tuyen"])
     r["cuoi_tuan"] = str(r["cuoi_tuan"]).strip().lower() == "true"
+
+# Ngày thiếu số giờ cao điểm = ngày chưa trọn (chỉ có dữ liệu ban đêm, CSV cũ).
+# Bỏ nếu đa số ngày còn lại đều đủ (đủ ngày trọn để so sánh).
+du_tron = [r for r in daily if r["tac_cao_diem"] is not None]
+if len(du_tron) >= 3 and len(du_tron) >= len(daily) / 2:
+    daily = du_tron
 
 heatmap = doc("heatmap.csv")
 for r in heatmap:
@@ -80,8 +90,29 @@ muc = doc("ti_le_4_muc.csv")
 for r in muc:
     r["n"] = int(r["n"])
 
+# Bản đồ cao điểm (14 ngày gần nhất, ngày thường) — dùng cho mục 7 của báo cáo
+try:
+    ban_do = doc("ban_do_cao_diem.csv")
+except FileNotFoundError:
+    ban_do = []
+for r in ban_do:
+    r["tac_sang"] = num(r["tac_sang"]); r["tac_chieu"] = num(r["tac_chieu"])
+
+# Khớp 2 nguồn TỪNG Ô 5 phút (sql/08_khop_2_nguon.sql) — có thì dùng, không có thì báo thiếu
+try:
+    khop = doc("khop_2_nguon.csv")
+except FileNotFoundError:
+    khop = []
+
+def khop_gia_tri(khung, key):
+    for r in khop:
+        if (r.get("khung") or "").strip() == khung:
+            return num(r[key])
+    return None
+
 ngay_dau, ngay_cuoi = daily[0]["date"], daily[-1]["date"]
 so_ngay = len(daily)
+NAM = ngay_cuoi[:4]
 
 # ---------- 1. Tổng quan ----------
 tac_tb_chung = statistics.mean(r["tac_tb"] for r in daily)
@@ -114,12 +145,28 @@ thuong = [r for r in daily if not r["cuoi_tuan"]]
 cuoituan = [r for r in daily if r["cuoi_tuan"]]
 
 # ---------- 6. Khớp 2 nguồn ----------
+# LƯU Ý: nguon.csv là 24 số TRUNG BÌNH THEO GIỜ — tương quan trên đó cao giả
+# (trung bình làm mượt). Số đúng để báo cáo là tương quan TỪNG Ô 5 phút (khop_2_nguon.csv).
 tt = [r["tomtom"] for r in nguon]
 hr = [r["here_hieu_chinh"] for r in nguon]
-chenh_lech = [abs(a - b) for a, b in zip(tt, hr)]
-khac_lech_tb = statistics.mean(chenh_lech)
-tuong_quan = np.corrcoef(tt, hr)[0, 1]
+khac_lech_gio = statistics.mean(abs(a - b) for a, b in zip(tt, hr))
+tuong_quan_gio = np.corrcoef(tt, hr)[0, 1]
 gio_le_nhat = max(nguon, key=lambda r: abs(r["tomtom"] - r["here_hieu_chinh"]))
+# Hiện tượng ban đêm (0–5h) theo trung bình theo giờ — chỉ nêu, không gán nguyên nhân
+dem = [r for r in nguon if r["gio"] <= 5]
+here_dem = statistics.mean(r["here_hieu_chinh"] for r in dem)
+tomtom_dem = statistics.mean(r["tomtom"] for r in dem)
+
+tuong_quan_o = khop_gia_tri("", "tuong_quan")
+lech_o = khop_gia_tri("", "lech_tb")
+tuong_quan_o_ngay = khop_gia_tri("Ngay 6-23h", "tuong_quan")
+tuong_quan_o_dem = khop_gia_tri("Dem 0-5h", "tuong_quan")
+
+# ---------- 7. Số liệu bản đồ cao điểm (14 ngày gần nhất, ngày thường) ----------
+sang_ban_do = [r["tac_sang"] for r in ban_do if r["tac_sang"] is not None]
+chieu_ban_do = [r["tac_chieu"] for r in ban_do if r["tac_chieu"] is not None]
+sang_ban_do_tb = statistics.mean(sang_ban_do) if sang_ban_do else None
+chieu_ban_do_tb = statistics.mean(chieu_ban_do) if chieu_ban_do else None
 
 # ---------- Ghi biểu đồ ----------
 # 1) Xu hướng theo ngày
@@ -146,7 +193,7 @@ ax.xaxis.set_major_locator(mdates.DayLocator(interval=5))
 h1, l1 = ax.get_legend_handles_labels()
 h1.append(Patch(facecolor="#334155", alpha=0.12, label="Cuối tuần"))
 ax.legend(handles=h1, loc="upper left", fontsize=9, framealpha=0.9)
-ax.set_title("Chỉ số tắc theo ngày — Hà Nội, " + dmy(ngay_dau) + " – " + dmy(ngay_cuoi) + "/2026 (dải xám: cuối tuần)")
+ax.set_title("Chỉ số tắc theo ngày — Hà Nội, " + dmy(ngay_dau) + " – " + dmy(ngay_cuoi) + "/" + NAM + " (dải xám: cuối tuần)")
 fig.tight_layout(); fig.savefig(OUT / "bieu_do_1_xu_huong_ngay.png"); plt.close(fig)
 
 # 2) Heatmap thứ × giờ
@@ -162,7 +209,7 @@ ax.set_xlabel("Giờ (Việt Nam)")
 for h in (7, 8, 17, 18):
     ax.axvline(h - 0.5, color="#0f172a55", lw=0.6)
 cb = fig.colorbar(im, ax=ax, pad=0.01); cb.set_label("Chỉ số tắc trung bình")
-ax.set_title("Mức tắc trung bình theo thứ × giờ — " + dmy(ngay_dau) + " – " + dmy(ngay_cuoi) + "/2026")
+ax.set_title("Mức tắc trung bình theo thứ × giờ — " + dmy(ngay_dau) + " – " + dmy(ngay_cuoi) + "/" + NAM)
 fig.tight_layout(); fig.savefig(OUT / "bieu_do_2_heatmap.png"); plt.close(fig)
 
 # 3) Top 10 đường
@@ -213,9 +260,9 @@ fig.tight_layout(); fig.savefig(OUT / "bieu_do_5_so_sanh_nguon.png"); plt.close(
 # ---------- Ghi báo cáo markdown ----------
 L = []
 L.append("# Thống kê giao thông Hà Nội — dữ liệu TV4\n")
-L.append(f"**Giai đoạn:** {dmy(ngay_dau)} – {dmy(ngay_cuoi)}/2026 ({so_ngay} ngày trọn vẹn)")
-L.append("**Loại trừ:** 04/11 (chỉ vài lượt crawl), 07/11 & 09/11 (thiếu mốc), "
-         "13/12 (ngày chưa trọn — batch nạp ~04:00).  \n")
+L.append(f"**Giai đoạn:** {dmy(ngay_dau)} – {dmy(ngay_cuoi)}/{NAM} ({so_ngay} ngày trọn vẹn)")
+L.append(f"**Loại trừ:** 04/11 (chỉ vài lượt crawl), 07/11 & 09/11 (thiếu mốc) — loại thủ công; "
+         f"hôm nay {dmy(hom_nay)} (chưa trọn — chỉ có dữ liệu ban đêm, lọc tự động).  \n")
 L.append(f"**Nguồn:** dataset `traffic_viz` + `traffic_gold` (BigQuery), xuất ngày "
          f"{datetime.date.today().strftime('%d/%m/%Y')}. Chỉ số tắc 0–1: 0 thông thoáng, 1 tắc hẳn.  \n")
 
@@ -237,7 +284,8 @@ L.append(f"| Cao điểm sáng (7–9h) | **{vn(cao_diem_sang)}** | x{vn(cao_die
 L.append(f"| Cao điểm chiều (17–19h) | **{vn(cao_diem_chieu)}** | x{vn(cao_diem_chieu / tac_tb_chung, 1)} |")
 L.append(f"| Cả ngày | {vn(tac_tb_chung)} | — |")
 L.append(f"\nCao điểm chiều tắc hơn cao điểm sáng {vn((cao_diem_chieu / cao_diem_sang - 1) * 100, 0)}%. "
-         f"Vùng xám nhạt trên biểu đồ heatmap (7–9h, 17–19h) khớp định nghĩa `is_peak` của nhóm.\n")
+         "Lưu ý: khung 7–9h và 17–19h là khung riêng của bảng này; định nghĩa `is_peak` "
+         "dùng cho các số liệu khác của nhóm là 06:30–09:30 và 16:30–19:30.\n")
 L.append("![Heatmap thứ × giờ](bieu_do_2_heatmap.png)\n")
 
 L.append("## 3. Top 10 đường tắc nhất giờ cao điểm\n")
@@ -266,11 +314,12 @@ L.append("## 5. Ngày thường so với cuối tuần\n")
 L.append("| Chỉ số | Ngày thường (T2–T6) | Cuối tuần (T7, CN) | Chênh |")
 L.append("|---|---|---|---|")
 def tb(rows, key):
-    return statistics.mean(r[key] for r in rows)
+    hop = [r[key] for r in rows if r[key] is not None]
+    return statistics.mean(hop) if hop else None
 for key, ten in (("tac_tb", "Tắc trung bình cả ngày"), ("tac_cao_diem", "Tắc giờ cao điểm"),
                  ("ti_le_tac", "Tỉ lệ tắc (%)")):
     a, b = tb(thuong, key), tb(cuoituan, key)
-    heso = f"x{vn(a / b, 1)}" if b else "–"
+    heso = f"x{vn(a / b, 1)}" if (a is not None and b is not None and b) else "–"
     hienthi = f"{vn(a * 100, 1)}%" if key == "ti_le_tac" else vn(a)
     hienthib = f"{vn(b * 100, 1)}%" if key == "ti_le_tac" else vn(b)
     L.append(f"| {ten} | {hienthi} | {hienthib} | {heso} |")
@@ -280,23 +329,44 @@ L.append("![Xu hướng theo ngày](bieu_do_1_xu_huong_ngay.png)\n")
 
 L.append("## 6. Mức độ khớp giữa hai nguồn TomTom và HERE\n")
 L.append("*HERE đã hiệu chỉnh về thang TomTom (TV2); chỉ tính các ô có cả 2 nguồn "
-         f"(n_sources = 2), trung bình 7 ngày gần nhất.*\n")
-L.append("| Chỉ số | Giá trị |")
-L.append("|---|---|")
-L.append(f"| Chênh lệch trung bình mỗi giờ | {vn(khac_lech_tb)} |")
-L.append(f"| Tương quan tuyến tính (Pearson) | {vn(tuong_quan, 3)} |")
-L.append(f"| Giờ lệch nhiều nhất | {gio_le_nhat['gio']}h "
-         f"(TomTom {vn(gio_le_nhat['tomtom'])} vs HERE {vn(gio_le_nhat['here_hieu_chinh'])}) |")
-L.append("\nHai nguồn đi rất sát nhau (tương quan > 0,95) → việc hợp nhất hai nguồn là hợp lý. "
-         "Lệch nhiều nhất vào giờ đường vắng (đêm) do mẫu đo thưa.\n")
+         f"(n_sources = 2), 7 ngày gần nhất.*\n")
+if tuong_quan_o is not None:
+    L.append("| Chỉ số | Giá trị |")
+    L.append("|---|---|")
+    L.append(f"| Tương quan **từng ô** 5 phút | **{vn(tuong_quan_o)}** |")
+    L.append(f"| — ban ngày (6–23h) | {vn(tuong_quan_o_ngay)} |")
+    L.append(f"| — ban đêm (0–5h) | {vn(tuong_quan_o_dem)} |")
+    L.append(f"| Lệch trung bình từng ô | {vn(lech_o)} |")
+    L.append(f"| Tương quan của 24 số trung bình theo giờ | {vn(tuong_quan_gio)} "
+             "*(tham khảo — trung bình theo giờ làm mượt nên cao hơn thực tế)* |")
+    L.append(f"| Chênh lệch trung bình (tính theo giờ) | {vn(khac_lech_gio)} |")
+    L.append(f"| Giờ lệch nhiều nhất (theo giờ) | {gio_le_nhat['gio']}h "
+             f"(TomTom {vn(gio_le_nhat['tomtom'])} vs HERE {vn(gio_le_nhat['here_hieu_chinh'])}) |")
+    L.append(f"\nỞ mức **từng ô**, hai nguồn chỉ khớp ở mức vừa phải (tương quan ≈ {vn(tuong_quan_o, 2)}, "
+             f"lệch trung bình {vn(lech_o)}), thấp nhất ban đêm ({vn(tuong_quan_o_dem, 2)}). "
+             f"Hiện tượng quan sát được: ban đêm HERE báo trung bình {vn(here_dem)} "
+             f"trong khi TomTom gần như bằng 0 ({vn(tomtom_dem)}) — hai nguồn đo khác nhau rõ nhất "
+             "vào giờ đường vắng; báo cáo này chỉ nêu hiện tượng, chưa kết luận nguyên nhân. "
+             "Khi xem trung bình theo giờ, hai đường rất sát nhau (biểu đồ dưới) vì trung bình đã làm mượt khác biệt từng ô.\n")
+else:
+    L.append("| Chỉ số | Giá trị |")
+    L.append("|---|---|")
+    L.append(f"| Chênh lệch trung bình (tính theo giờ) | {vn(khac_lech_gio)} |")
+    L.append(f"| Tương quan của 24 số trung bình theo giờ | {vn(tuong_quan_gio)} "
+             "*(chỉ mang tham khảo — trung bình theo giờ làm mượt, không phản ánh mức khớp từng ô)* |")
+    L.append(f"| Giờ lệch nhiều nhất (theo giờ) | {gio_le_nhat['gio']}h "
+             f"(TomTom {vn(gio_le_nhat['tomtom'])} vs HERE {vn(gio_le_nhat['here_hieu_chinh'])}) |")
+    L.append(f"\n⚠️ *Chưa có `data/khop_2_nguon.csv` — chạy `sql/08_khop_2_nguon.sql` rồi lưu CSV "
+             f"vào `dashboard/data/` để có số tương quan từng ô (thước đo đúng; ở mức từng ô "
+             f"tương quan thấp hơn nhiều so với {vn(tuong_quan_gio)} theo giờ).*\n")
 L.append("![So sánh nguồn](bieu_do_5_so_sanh_nguon.png)\n")
 
 L.append("## 7. Bản đồ tắc giờ cao điểm (kèm báo cáo/slide)\n")
 L.append("*Trung bình ngày thường, 14 ngày gần nhất; màu theo thang 4 mức chung nhóm; "
          "khung nhìn cố định nội thành để so sánh sáng – chiều. Độ phân giải 300 dpi.*\n")
-L.append(f"Cao điểm sáng **{vn(cao_diem_sang)}** — các trục chính phía tây và vành đai "
+L.append(f"Cao điểm sáng **{vn(sang_ban_do_tb)}** — các trục chính phía tây và vành đai "
          "vào trung tâm ùn nhiều, tắc cục bộ ít; đường vành ngoài còn thoáng.\n")
-L.append(f"Cao điểm chiều **{vn(cao_diem_chieu)}** — đỏ lan rộng trong nội thành, đặc biệt "
+L.append(f"Cao điểm chiều **{vn(chieu_ban_do_tb)}** — đỏ lan rộng trong nội thành, đặc biệt "
          "phía tây nam (Nguyễn Trãi – Trường Chinh) và khu Gia Lâm – Long Biên.\n")
 L.append("![Cao điểm sáng](ban_do_cao_diem_sang.png)\n")
 L.append("![Cao điểm chiều](ban_do_cao_diem_chieu.png)\n")

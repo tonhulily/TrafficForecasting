@@ -3,8 +3,11 @@
 -- Chạy một lần trong BigQuery Studio (project project-1e7fe284-72ce-467c-baf,
 -- More → Query settings → Location = us-central1).
 --
--- Sau khi chạy xong: bấm SCHEDULE → Repeats: Daily, giờ 05:00 (giờ Việt Nam),
+-- Sau khi chạy xong: bấm SCHEDULE → Repeats: Daily, giờ 08:00 (giờ Việt Nam),
 -- vùng us-central1, KHÔNG chọn bảng đích. Từ đó 4 bảng tự cập nhật mỗi sáng.
+-- LƯU Ý: lịch nằm trong BigQuery (Scheduled queries) — sửa lịch phải sửa trên
+-- BigQuery (Scheduled queries → Refresh traffic_viz — dashboard → Edit), sửa
+-- file trong repo không có tác dụng. ĐỪNG đặt lại 5 phút/lần: tốn ~355 GB/ngày.
 -- Tổng quét khoảng 1 GB (trong hạn miễn phí 1 TiB/tháng của nhóm).
 -- =====================================================================
 
@@ -20,6 +23,7 @@ SELECT date, EXTRACT(DAYOFWEEK FROM date) IN (1, 7) AS cuoi_tuan,
        COUNT(DISTINCT osm_way_id) AS so_tuyen
 FROM traffic_gold.way_fused_15min
 WHERE date >= '2026-11-05' AND date NOT IN ('2026-11-07', '2026-11-09')
+  AND date < CURRENT_DATE('Asia/Ho_Chi_Minh')  -- bỏ ngày hôm nay (chỉ có dữ liệu ban đêm → tụt biểu đồ)
 GROUP BY 1, 2;
 
 -- 2. Heatmap thứ × giờ (trang Theo giờ)
@@ -30,6 +34,7 @@ SELECT EXTRACT(DAYOFWEEK FROM ts_15min AT TIME ZONE 'Asia/Ho_Chi_Minh') AS thu_s
        ROUND(AVG(congestion), 3) AS tac_tb
 FROM traffic_gold.way_fused_15min
 WHERE date >= '2026-11-05' AND date NOT IN ('2026-11-07', '2026-11-09')
+  AND date < CURRENT_DATE('Asia/Ho_Chi_Minh')  -- cùng lý do với bảng daily
 GROUP BY 1, 2, 3;
 
 -- 3. Xếp hạng đường tắc giờ cao điểm, 14 ngày gần nhất, ngày thường (trang Top tuyến)

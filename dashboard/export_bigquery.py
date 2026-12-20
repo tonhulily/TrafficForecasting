@@ -16,12 +16,15 @@ Chuẩn bị (một lần):
 
 Cách chạy thủ công:
     .venv/bin/python dashboard/export_bigquery.py --live    # chỉ trang Hiện tại
-    .venv/bin/python dashboard/export_bigquery.py --static  # 5 trang tĩnh
-    .venv/bin/python dashboard/export_bigquery.py --all     # cả 6
+    .venv/bin/python dashboard/export_bigquery.py --static  # các trang tĩnh
+    .venv/bin/python dashboard/export_bigquery.py --all     # cả tất cả
+    .venv/bin/python dashboard/export_bigquery.py --dubao   # dự báo TV1 (khi có bảng)
 
-Cron gợi ý (crontab -e) — live mỗi 5 phút, tĩnh 06:30 mỗi ngày:
-    */5 * * * * cd /home/<user>/Project/TrafficForecasting && .venv/bin/python dashboard/export_bigquery.py --live >> dashboard/export.log 2>&1
-    30 6 * * *  cd /home/<user>/Project/TrafficForecasting && .venv/bin/python dashboard/export_bigquery.py --static >> dashboard/export.log 2>&1
+Cron gợi ý (crontab -e) — live mỗi 15 phút, tĩnh 08:15 mỗi ngày
+(sau khi lịch 08:00 của traffic_viz chạy xong):
+    */15 * * * * cd /home/<user>/Project/TrafficForecasting && .venv/bin/python dashboard/export_bigquery.py --live >> dashboard/export.log 2>&1
+    15 8 * * *   cd /home/<user>/Project/TrafficForecasting && .venv/bin/python dashboard/export_bigquery.py --static >> dashboard/export.log 2>&1
+Khi TV1 có bảng traffic_forecast.predictions thì thêm --dubao vào lệnh tĩnh.
 
 Nguyên tắc an toàn:
     - Ghi file tạm rồi mới thay thế (dashboard không bao giờ đọc giữa chừng)
@@ -56,7 +59,10 @@ STATIC_JOBS = {
     "ban_do_cao_diem": "04_ban_do_cao_diem.sql",
     "so_sanh_nguon": "05_so_sanh_nguon.sql",
     "ti_le_4_muc": "07_ti_le_4_muc.sql",
+    "khop_2_nguon": "08_khop_2_nguon.sql",
 }
+# Bật khi TV1 có bảng traffic_forecast.predictions (trang 7 Dự báo)
+DU_BAO_JOB = {"du_bao": "09_du_bao.sql"}
 
 def log(msg: str) -> None:
     print(f"[{datetime.datetime.now().strftime('%d/%m %H:%M:%S')}] {msg}", flush=True)
@@ -95,16 +101,20 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Xuất dữ liệu BigQuery -> CSV cho dashboard")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--live", action="store_true", help="chỉ trang Hiện tại (live.csv)")
-    g.add_argument("--static", action="store_true", help="5 trang tĩnh (daily, heatmap, ...)")
-    g.add_argument("--all", action="store_true", help="cả 6 file")
+    g.add_argument("--static", action="store_true", help="các trang tĩnh (daily, heatmap, ...)")
+    g.add_argument("--all", action="store_true", help="cả tất cả (tĩnh + live)")
+    g.add_argument("--dubao", action="store_true", help="dự báo TV1 (du_bao.csv, cần bảng predictions)")
     args = ap.parse_args()
+    khong_co_flag = not (args.live or args.static or args.all or args.dubao)
     jobs = {}
-    if args.all or args.static or not (args.live or args.static or args.all):
-        jobs.update(STATIC_JOBS if (args.all or args.static or not args.live) else {})
-    if args.all or args.live or not (args.static or args.all):
+    if args.all or args.static or khong_co_flag:  # không cờ nào = xuất tất cả như cũ
+        jobs.update(STATIC_JOBS)
+    if args.all or args.live or khong_co_flag:
         jobs.update(LIVE_JOB)
+    if args.dubao:
+        jobs.update(DU_BAO_JOB)
     if not jobs:
-        sys.exit("Không có việc nào được chọn: dùng --live / --static / --all")
+        sys.exit("Không có việc nào được chọn: dùng --live / --static / --all / --dubao")
     try:
         client = bigquery.Client(project=PROJECT, location=LOCATION)
     except Exception as e:

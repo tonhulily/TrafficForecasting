@@ -1,488 +1,487 @@
 ten_duong,loai_duong,tac_cao_diem,so_o
-Phố Hàng Đậu,secondary,0.599,721
-Phố Nguyễn Quốc Trị,residential,0.569,1168
-Phố Tôn Thất Tùng,secondary,0.552,3700
-Đường Nguyễn Tuân,tertiary,0.538,3271
-Vòng xoay Cầu vượt Nút giao Long Biên,trunk,0.535,1200
-Vòng xoay Cầu Chương Dương,primary,0.534,889
-Phố Cửa Nam,tertiary,0.531,1208
-Phố Hoàng Minh Giám,tertiary,0.531,2048
-Phố Đội Cấn,tertiary,0.528,3293
-Phố Mạc Thái Tông,secondary,0.528,5440
-Đường Cầu Bươu,primary,0.52,807
-Đường Vũ Trọng Phụng,tertiary,0.517,1491
-Phố Thái Hà,primary,0.515,3930
-Phố Chu Văn An,secondary,0.504,3946
-Phố Vũ Phạm Hàm,secondary,0.502,3286
-Phố Quán Thánh,secondary,0.5,1728
-Phố Cửa Bắc,tertiary,0.498,4033
-Phố Khâm Thiên,secondary,0.498,3776
-Phố Phạm Ngọc Thạch,primary,0.497,3764
-Đường Lê Trọng Tấn,primary,0.497,1681
-Phố Chùa Bộc,secondary,0.494,2766
-Phố Hàng Tre,residential,0.494,720
-Phố Hàng Bông,tertiary,0.492,2442
-Phố Trung Kính,primary,0.489,3193
-Phố Ngụy Như Kon Tum,tertiary,0.486,1254
-Đường Trần Duy Hưng,primary,0.486,4286
-Đường Khuất Duy Tiến,primary,0.483,5803
-Phố Nguyễn Thị Thập,residential,0.478,1010
-Cầu vượt nút giao Chùa Bộc - Phạm Ngọc Thạch,primary,0.476,539
-Phố Nguyễn Chánh,tertiary,0.474,5786
-Cầu vượt Hoàng Minh Giám - Nguyễn Chánh,tertiary,0.473,1200
-Đường Láng,primary,0.469,10225
-Phố Tô Hiệu,tertiary,0.468,1293
-Lê Quang Đạo,secondary,0.467,1071
-Cầu Chương Dương,primary,0.466,1603
-Phố Thái Thịnh,tertiary,0.465,1031
-Phố Nguyễn Lương Bằng,primary,0.464,1389
+Phố Hàng Đậu,secondary,0.594,721
+Phố Nguyễn Quốc Trị,residential,0.57,1168
+Phố Tôn Thất Tùng,secondary,0.557,3725
+Phố Hoàng Minh Giám,tertiary,0.548,2025
+Đường Nguyễn Tuân,tertiary,0.548,3294
+Phố Cửa Nam,tertiary,0.545,1208
+Phố Đội Cấn,tertiary,0.544,3311
+Đường Cầu Bươu,primary,0.544,823
+Vòng xoay Cầu Chương Dương,primary,0.542,906
+Đường Lê Trọng Tấn,tertiary,0.538,1680
+Phố Mạc Thái Tông,secondary,0.534,5462
+Vòng xoay Cầu vượt Nút giao Long Biên,trunk,0.52,1200
+Đường Vũ Trọng Phụng,tertiary,0.517,1523
+Phố Thái Hà,primary,0.517,3988
+Phố Vũ Phạm Hàm,secondary,0.516,3289
+Phố Quán Thánh,secondary,0.512,1737
+Phố Chu Văn An,primary,0.511,3960
+Phố Chùa Bộc,secondary,0.509,2850
+Phố Cửa Bắc,tertiary,0.507,4030
+Phố Hàng Bông,tertiary,0.506,2476
+Phố Trung Kính,primary,0.501,3211
+Phố Phạm Ngọc Thạch,primary,0.501,3810
+Phố Ngụy Như Kon Tum,tertiary,0.5,1252
+Phố Hàng Tre,residential,0.497,720
+Phố Khâm Thiên,secondary,0.497,3879
+Cầu vượt Hoàng Minh Giám - Nguyễn Chánh,tertiary,0.495,1200
+Đường Trần Duy Hưng,primary,0.492,4312
+Đường Khuất Duy Tiến,primary,0.489,5779
+Phố Nguyễn Chánh,tertiary,0.486,5737
+Phố Nguyễn Thị Thập,residential,0.484,1057
+Cầu vượt nút giao Chùa Bộc - Phạm Ngọc Thạch,primary,0.483,552
+Phố Tô Hiệu,tertiary,0.481,1300
+Cầu Chương Dương,primary,0.478,1626
+Đường Láng,primary,0.474,10160
+Phố Nguyễn Lương Bằng,primary,0.474,1394
+Cầu Vĩnh Tuy,trunk,0.473,2175
+Phố Quán Sứ,tertiary,0.468,822
+Đường Tây Mỗ,primary,0.468,1596
+Phố Trung Hoà,tertiary,0.467,960
+Phố Doãn Kế Thiện,tertiary,0.466,978
+Phố Chùa Láng,tertiary,0.465,777
+Đường Thụy Khuê,secondary,0.465,3560
+Cầu Bắc Linh Đàm,tertiary,0.465,523
+Phố Lê Đại Hành,tertiary,0.465,1215
+Đường Xuân Thủy,primary,0.462,1252
+Lê Quang Đạo,secondary,0.462,1058
 Phố Lương Văn Can,tertiary,0.461,720
-Đường Thụy Khuê,secondary,0.461,3604
-Đường Xuân Thủy,primary,0.461,1231
-Đường Tây Mỗ,primary,0.457,1597
-Cầu Vĩnh Tuy,trunk,0.456,2089
-Phố Chùa Láng,tertiary,0.455,773
-Đường Thanh Niên,secondary,0.453,2183
-Phố Doãn Kế Thiện,tertiary,0.452,978
-Cầu Bắc Linh Đàm,tertiary,0.45,516
-Phố Trung Hoà,tertiary,0.45,960
-Đường Trần Quang Khải,primary,0.45,1684
-Cầu vượt Láng Hạ - Lê Văn Lương,primary,0.447,2010
-Phố Phan Đình Phùng,secondary,0.445,2589
-Phố Hàm Nghi,secondary,0.445,1430
-Đường Nguyễn Chí Thanh,primary,0.444,5858
-Phố Quán Sứ,tertiary,0.444,826
-Đường Cầu Giấy,primary,0.443,5095
-Phố Thành Thái,tertiary,0.443,835
-Phố Tố Hữu,primary,0.442,6105
-Phố Lê Đại Hành,tertiary,0.438,1214
-Phố Tôn Đức Thắng,secondary,0.437,5141
-Phố Giảng Võ,primary,0.436,3706
-Phố Xốm,trunk,0.436,1537
-Phố Phan Bội Châu,tertiary,0.432,808
-Phố Khúc Thừa Dụ,tertiary,0.432,960
-Phố Đào Tấn,primary,0.431,3600
-Phố Huế,secondary,0.431,2296
-Phố Kim Ngưu,secondary,0.431,2327
-Cầu vượt Đại Cồ Việt - Trần Khát Chân,primary,0.43,1692
-Đường Nguyễn Trãi,primary,0.43,7466
-Quảng trường Cách mạng Tháng Tám,secondary,0.429,1449
-Cầu 361,secondary,0.429,580
-Phố Dương Đình Nghệ,secondary,0.427,3457
-Đường Giải Phóng,primary,0.426,11120
-Đường Quang Trung,trunk,0.426,8926
-Đường Hoàng Hoa Thám,secondary,0.425,2881
-Đường Ngũ Hiệp,tertiary,0.423,1406
-Cầu vượt Mai Dịch,primary,0.422,1682
-Đường Phạm Hùng,primary,0.421,10467
-Đường Vạn Phúc,primary,0.421,987
-Phố Bằng Liệt,tertiary,0.42,960
-Đường Trường Chinh,primary,0.418,6150
-Phố Ba La,trunk,0.418,595
-Phố Phúc La,trunk,0.418,2915
-Phố Bạch Mai,secondary,0.418,3489
-Đường Lê Văn Lương,primary,0.417,3360
-Phố Lê Thánh Tông,tertiary,0.416,3155
-Phố Nguyễn Thanh Bình,primary,0.415,3617
-Phố Nguyễn Cơ Thạch,tertiary,0.414,2285
-Phố Hàng Gai,tertiary,0.414,632
-Đường Trần Khánh Dư,secondary,0.412,2204
-Phố Trần Quốc Hoàn,tertiary,0.411,1440
-Phố Ô Chợ Dừa,primary,0.409,1003
-Vòng xuyến Văn Giang,trunk,0.409,977
-Phố Xã Đàn,primary,0.409,3623
-Phố Phạm Văn Bạch,secondary,0.408,1866
-Đường Vành đai 1,primary,0.408,735
-Đường Nguyễn Khánh Toàn,secondary,0.407,3247
-Đường Lê Duẩn,primary,0.405,5595
-Phố Trần Đăng Ninh,secondary,0.403,1944
-Đường Đại Cồ Việt,primary,0.401,3154
-Phố Tràng Thi,secondary,0.401,1104
-Đường Hoàng Diệu,tertiary,0.399,4233
-Phố Yên Lãng,secondary,0.399,2060
-Phố Tràng Tiền,secondary,0.399,3451
-Phố Quang Trung,tertiary,0.398,1595
-Đường Phùng Hưng,primary,0.398,3412
-Phố Tôn Thất Thuyết,secondary,0.397,2516
-Phố Huỳnh Thúc Kháng,primary,0.396,4964
-Đường Thạch Bàn,secondary,0.395,1216
-Đường Ngọc Hồi,trunk,0.393,5681
-Phố Duy Tân,tertiary,0.392,1978
-Đường Cổ Linh,primary,0.391,6039
-Phố Kim Mã,primary,0.39,6468
-Phố Sài Đồng,tertiary,0.39,3166
-Phố Tây Sơn,primary,0.389,4895
-Đường Nguyễn Xiển,primary,0.389,1716
-Cầu vượt Ngã tư Vọng,primary,0.388,701
-Phố Đỗ Đức Dục,tertiary,0.387,972
-Phố Trần Hữu Dực,secondary,0.386,1909
-Phố Giang Văn Minh,tertiary,0.385,1702
-Đường Nghiêm Xuân Yêm,primary,0.385,2562
-Đường Đại Mỗ,primary,0.385,2400
-Phố Lò Đúc,secondary,0.382,3287
-Đường Ngọc Lâm,secondary,0.382,1440
-Đường Tam Trinh,secondary,0.381,7439
-Phố Phùng Hưng,tertiary,0.381,1680
-Phố Lê Trọng Tấn,secondary,0.381,2179
-Phố Láng Hạ,primary,0.381,5674
-Phố Hoàng Đạo Thúy,primary,0.379,2707
-Cầu vượt An Dương,primary,0.379,803
-Đường Hồ Tùng Mậu,trunk,0.379,3641
-Phố Hai Bà Trưng,secondary,0.379,5425
-Phố Trần Bình Trọng,tertiary,0.379,1920
-Phố Nguyễn Hữu Huân,residential,0.378,1440
-Đường Lương Thế Vinh,tertiary,0.376,1014
-Cầu vượt Nguyễn Chí Thanh - Trần Duy Hưng,primary,0.375,1349
-Đường Hoàng Quốc Việt,secondary,0.375,4365
-Phố Hoàng Liệt,primary,0.373,1680
-Phố Trần Hưng Đạo,secondary,0.373,6651
-Đường Biên Giang,trunk,0.372,1440
-Phố Trịnh Đình Cửu,secondary,0.372,1143
-Đường Phạm Tu,secondary,0.371,4690
-Phố Miêu Nha,primary,0.368,1771
-Đường Nguyễn Phong Sắc,secondary,0.367,3331
-Đường Phan Trọng Tuệ,primary,0.366,4010
-Vòng Xoay Phố Trần Danh Tuyên,primary,0.366,635
-Phố Quan Nhân,tertiary,0.364,966
-Đường Chùa Tổng,secondary,0.363,1440
-Phố Hào Nam,secondary,0.361,3640
-Đường Yên Phụ,primary,0.36,4258
-Đường Văn Cao,primary,0.36,2880
-Phố Đàm Quang Trung,trunk,0.358,2929
-Đường Nguyễn Văn Cừ,primary,0.355,5901
-Đường cao tốc Vành đai 3 TP. Hà Nội,motorway,0.354,15905
-Đường Tô Hiệu,tertiary,0.353,1012
-Phố Nguyễn Văn Lộc,tertiary,0.353,2196
-Phố Nguyễn Đình Chiểu,tertiary,0.353,720
-Đường Số 1 Times City - 458 Minh Khai,tertiary,0.352,1440
-Phố Nguyễn Sơn,tertiary,0.352,671
-Phố Tăng Bạt Hổ,tertiary,0.351,820
-Đường Trần Nhật Duật,primary,0.351,3746
-Đường Trần Phú,trunk,0.35,4869
-Hải Đăng 1,residential,0.349,960
-Phố Tân Mai,primary,0.349,3936
-Phố Lê Thái Tổ,secondary,0.348,1111
-Phố Liễu Giai,primary,0.347,3931
-Phố Hàng Bài,secondary,0.347,1215
-Hầm chui Lê Văn Lương,primary,0.345,1253
-Đường Kim Giang,secondary,0.345,2940
-Phố Nguyễn Hoàng,secondary,0.345,3167
-Phố Lý Thường Kiệt,tertiary,0.345,6973
-Phố Phan Chu Trinh,secondary,0.343,3294
-Đường Điện Biên Phủ,secondary,0.343,3367
-Cầu vượt Ngã Tư Sở,primary,0.342,973
-Đường Võ Văn Kiệt,trunk,0.341,1832
-Đường Dương Nội,primary,0.339,3120
-Phố Trần Thủ Độ,secondary,0.337,3667
-Vòng xuyến La Khê,primary,0.337,1146
-Đường Hà Huy Tập,primary,0.337,2169
-Đường Mễ Trì,secondary,0.337,3069
-Đường Lạc Long Quân,secondary,0.336,5142
-Phố Lê Hồng Phong,tertiary,0.336,3725
-Đường Sơn Đồng,primary,0.335,960
-Phố Nguyễn Văn Luyện,secondary,0.334,720
-Đường tỉnh 379B,primary,0.333,2258
-Đường Nguyễn Viết Thứ,secondary,0.333,960
-Phố Đỗ Xuân Hợp,tertiary,0.332,539
-Phố Văn Khê,primary,0.332,1680
-Phố Tông Đản,residential,0.332,1528
-Phố Hoàng Cầu,secondary,0.332,2591
-Phố Tú Mỡ,residential,0.332,801
-Phố Kim Đồng,primary,0.331,2640
-Phố Trần Phú,primary,0.33,4813
-Phố Trần Thái Tông,secondary,0.329,2163
-Phố Bà Triệu,tertiary,0.328,3361
-Phố Hàng Vôi,residential,0.328,720
-Phố Lý Thái Tổ,tertiary,0.328,851
-Phố Ngô Xuân Quảng,secondary,0.327,1729
+Phố Thái Thịnh,tertiary,0.461,1021
+Đường Trần Quang Khải,primary,0.454,1685
+Cầu vượt Láng Hạ - Lê Văn Lương,primary,0.453,2030
+Phố Hàm Nghi,secondary,0.452,1471
+Đường Thanh Niên,secondary,0.451,2186
+Phố Tố Hữu,primary,0.45,6064
+Phố Xốm,trunk,0.45,1547
+Đường Nguyễn Chí Thanh,primary,0.45,5793
+Đường Cầu Giấy,primary,0.449,5141
+Phố Thành Thái,tertiary,0.447,845
+Cầu vượt Đại Cồ Việt - Trần Khát Chân,primary,0.445,1642
+Phố Phan Đình Phùng,secondary,0.445,2603
+Đường Nguyễn Trãi,primary,0.444,7450
+Phố Phúc La,trunk,0.444,2935
+Đường Ngũ Hiệp,tertiary,0.444,1405
+Phố Đào Tấn,primary,0.442,3600
+Phố Tôn Đức Thắng,secondary,0.442,5166
+Phố Giảng Võ,primary,0.44,3725
+Cầu vượt Mai Dịch,primary,0.439,1680
+Phố Khúc Thừa Dụ,tertiary,0.438,960
+Đường Vạn Phúc,primary,0.438,991
+Đường Giải Phóng,primary,0.436,11090
+Phố Kim Ngưu,secondary,0.436,2313
+Đường Quang Trung,trunk,0.435,8969
+Phố Dương Đình Nghệ,secondary,0.434,3461
+Đường Trường Chinh,primary,0.432,6200
+Đường Hoàng Hoa Thám,secondary,0.431,2882
+Phố Huế,secondary,0.429,2308
+Quảng trường Cách mạng Tháng Tám,secondary,0.429,1451
+Phố Nguyễn Thanh Bình,primary,0.429,3616
+Phố Trần Quốc Hoàn,tertiary,0.428,1440
+Phố Bằng Liệt,tertiary,0.428,960
+Đường Phạm Hùng,primary,0.426,10359
+Phố Bạch Mai,secondary,0.425,3525
+Phố Nguyễn Cơ Thạch,tertiary,0.423,2337
+Phố Phan Bội Châu,tertiary,0.423,802
+Đường Lê Văn Lương,primary,0.423,3360
+Phố Lê Thánh Tông,tertiary,0.422,3156
+Vòng xuyến Văn Giang,trunk,0.421,975
+Cầu 361,secondary,0.42,622
+Phố Xã Đàn,primary,0.42,3621
+Đường Nguyễn Khánh Toàn,secondary,0.419,3248
+Phố Ba La,trunk,0.418,588
+Phố Hàng Gai,tertiary,0.418,636
+Phố Đỗ Đức Dục,tertiary,0.415,1024
+Đường Lê Duẩn,primary,0.412,5619
+Phố Duy Tân,tertiary,0.411,2014
+Đường Trần Khánh Dư,secondary,0.41,2250
+Phố Trần Đăng Ninh,secondary,0.41,1955
+Phố Ô Chợ Dừa,primary,0.41,1011
+Phố Phạm Văn Bạch,secondary,0.405,1854
+Đường Nguyễn Xiển,primary,0.404,1714
+Đường Đại Cồ Việt,primary,0.404,3161
+Phố Huỳnh Thúc Kháng,primary,0.403,4978
+Phố Yên Lãng,secondary,0.403,2045
+Phố Tràng Thi,secondary,0.403,1103
+Phố Quang Trung,tertiary,0.403,1581
+Đường Phùng Hưng,primary,0.4,3389
+Đường Ngọc Hồi,trunk,0.4,5687
+Phố Tràng Tiền,secondary,0.4,3445
+Phố Tây Sơn,primary,0.4,4921
+Cầu vượt Nguyễn Chí Thanh - Trần Duy Hưng,primary,0.4,1341
+Đường Đại Mỗ,primary,0.399,2400
+Phố Tôn Thất Thuyết,secondary,0.399,2560
+Đường Lương Thế Vinh,tertiary,0.399,1024
+Đường Hoàng Diệu,tertiary,0.399,4235
+Đường Vành đai 1,primary,0.398,729
+Đường Thạch Bàn,secondary,0.398,1219
+Đường Cổ Linh,primary,0.397,6009
+Đường Biên Giang,trunk,0.396,1440
+Phố Giang Văn Minh,tertiary,0.396,1710
+Đường Ngọc Lâm,secondary,0.396,1440
+Phố Kim Mã,primary,0.395,6524
+Phố Sài Đồng,tertiary,0.394,3207
+Cầu vượt Ngã tư Vọng,primary,0.393,721
+Đường Nghiêm Xuân Yêm,primary,0.391,2544
+Đường Tam Trinh,secondary,0.391,7513
+Phố Hoàng Đạo Thúy,primary,0.39,2688
+Đường Hồ Tùng Mậu,trunk,0.39,3649
+Phố Lê Trọng Tấn,secondary,0.387,2188
+Phố Hoàng Liệt,primary,0.387,1680
+Phố Lò Đúc,secondary,0.387,3297
+Phố Trần Hữu Dực,secondary,0.385,1912
+Phố Trần Bình Trọng,tertiary,0.384,1920
+Phố Phùng Hưng,tertiary,0.383,1680
+Đường Phạm Tu,secondary,0.381,4795
+Đường Chùa Tổng,secondary,0.381,1440
+Phố Hai Bà Trưng,secondary,0.38,5407
+Phố Miêu Nha,primary,0.38,1773
+Phố Trần Hưng Đạo,secondary,0.379,6674
+Phố Láng Hạ,primary,0.379,5704
+Đường Hoàng Quốc Việt,secondary,0.378,4383
+Phố Nguyễn Hữu Huân,residential,0.377,1440
+Cầu vượt Ngã Tư Sở,primary,0.376,977
+Đường Nguyễn Phong Sắc,secondary,0.374,3352
+Hầm chui Lê Văn Lương,primary,0.373,1264
+Đường Phan Trọng Tuệ,primary,0.372,4033
+Phố Trịnh Đình Cửu,secondary,0.371,1147
+Phố Đàm Quang Trung,trunk,0.37,2973
+Hải Đăng 1,residential,0.369,960
+Đường Yên Phụ,primary,0.369,4285
+Đường cao tốc Vành đai 3 TP. Hà Nội,motorway,0.368,16035
+Phố Quan Nhân,tertiary,0.367,963
+Vòng Xoay Phố Trần Danh Tuyên,primary,0.366,637
+Phố Nguyễn Văn Luyện,secondary,0.365,720
+Phố Tân Mai,primary,0.365,3949
+Đường Văn Cao,primary,0.364,2880
+Phố Hào Nam,secondary,0.364,3717
+Phố Nguyễn Sơn,tertiary,0.363,698
+Phố Nguyễn Văn Lộc,tertiary,0.363,2195
+Đường Tô Hiệu,tertiary,0.362,1010
+Đường Võ Văn Kiệt,trunk,0.36,1839
+Đường Nguyễn Văn Cừ,primary,0.36,5915
+Phố Liễu Giai,primary,0.358,3947
+Vòng xuyến La Khê,primary,0.357,1134
+Đường Trần Phú,trunk,0.356,4890
+Phố Nguyễn Đình Chiểu,tertiary,0.355,720
+Đường Kim Giang,secondary,0.354,2943
+Đường Hà Huy Tập,primary,0.353,2163
+Đường Sơn Đồng,primary,0.352,960
+Phố Nguyễn Hoàng,secondary,0.351,3130
+Đường Điện Biên Phủ,secondary,0.351,3452
+Đường Trần Nhật Duật,primary,0.35,3736
+Đường Dương Nội,primary,0.35,3123
+Đường Nguyễn Viết Thứ,secondary,0.349,960
+Phố Miếu Đầm,tertiary,0.349,1875
+Đường Nguyễn Bặc,secondary,0.347,1440
+Phố Đỗ Xuân Hợp,tertiary,0.346,558
+Đường tỉnh 379B,primary,0.346,2278
+Phố Lý Thường Kiệt,tertiary,0.344,6974
+Phố Tăng Bạt Hổ,tertiary,0.343,828
+Đường Số 1 Times City - 458 Minh Khai,tertiary,0.342,1442
+Phố Trần Thủ Độ,secondary,0.342,3661
+Đường Lạc Long Quân,secondary,0.341,5153
+Phố Lê Hồng Phong,tertiary,0.34,3776
+Phố Phan Chu Trinh,secondary,0.339,3253
+Cầu vượt Láng Hạ - Huỳnh Thúc Kháng,primary,0.338,1352
+Phố Văn Khê,primary,0.337,1680
+Phố Bà Triệu,secondary,0.337,3363
+Phố Lê Thái Tổ,secondary,0.336,1087
+Phố Hoàng Cầu,secondary,0.335,2592
+Đường Lĩnh Nam,secondary,0.334,5036
+Phố Trần Phú,primary,0.334,4806
+Phố Kim Đồng,primary,0.333,2640
+Phố Hàng Vôi,residential,0.333,720
+Phố Hàng Bài,secondary,0.333,1211
+Đường Đặng Phúc Thông,primary,0.332,960
+Đường Mễ Trì,secondary,0.332,3068
+Phố Vọng,tertiary,0.332,1200
+Đường Đại Dương,residential,0.331,1440
+Phố Trần Thái Tông,secondary,0.331,2163
+Phố Tông Đản,residential,0.33,1600
+Phố Trần Nhân Tông,tertiary,0.33,3441
+Hầm chui Thanh Xuân,primary,0.329,1440
+Phố Nguyễn Thái Học,primary,0.329,5259
+Phố Lê Thanh Nghị,secondary,0.328,3124
+Đường Nguyễn Khoái,primary,0.327,8970
+Đường Hữu Hưng,secondary,0.327,960
 Đường Khương Đình,secondary,0.326,1440
-Phố Trần Nhân Tông,tertiary,0.326,3408
-Phố Lê Thanh Nghị,secondary,0.325,3107
-Hầm chui Thanh Xuân,primary,0.324,1440
-Phố Hồng Tiến,primary,0.324,2960
-Cầu Thăng Long,secondary,0.324,4112
-Đường Đại Dương,residential,0.324,1440
-Đường Lĩnh Nam,secondary,0.323,5019
-Phố Hàng Khay,secondary,0.322,960
-Phố Sa Đôi,tertiary,0.322,2942
-Phố Nguyễn Hữu Thọ,secondary,0.321,3730
-Phố Nguyễn Cảnh Dị,secondary,0.32,1714
-Phố Nguyễn Thái Học,primary,0.32,5224
-Đường Nguyễn Khoái,primary,0.32,8891
-Đường Hữu Hưng,secondary,0.318,960
-Cầu vượt Láng Hạ - Huỳnh Thúc Kháng,primary,0.318,1342
-Phố Vũ Đức Thận,tertiary,0.318,960
-Đường Lê Quang Đạo,secondary,0.318,3061
-Đường Đặng Phúc Thông,primary,0.317,960
-Đường Nguyễn Trực,trunk,0.316,1920
-Phố Vọng,tertiary,0.314,1200
-Đường Trần Khát Chân,primary,0.314,3672
-Phố Lương Ngọc Quyến,residential,0.314,1920
-Đường Hùng Vương,tertiary,0.314,3134
-Phố Minh Khai,primary,0.312,6526
-Đường Nguyễn Bặc,secondary,0.311,1440
+Phố Tú Mỡ,residential,0.326,774
+Phố Minh Khai,primary,0.326,6584
+Phố Nguyễn Hữu Thọ,secondary,0.325,3760
+Đường Yên Thường,secondary,0.325,1920
+Đường Lê Quang Đạo,secondary,0.325,3054
+Đường Nguyễn Trực,trunk,0.325,1920
+Phố Mạc Thái Tổ,tertiary,0.324,2414
+Phố Hàng Khay,secondary,0.324,960
+Phố Yết Kiêu,tertiary,0.323,698
+Đường Nguyễn Văn Huyên,primary,0.322,3646
+Phố Hồng Tiến,primary,0.322,3004
+Phố Nguyễn Cảnh Dị,secondary,0.322,1701
+Đường Trần Khát Chân,primary,0.322,3704
+Phố Sa Đôi,tertiary,0.32,2929
+Phố Vũ Đức Thận,tertiary,0.32,960
+Phố Ngô Xuân Quảng,secondary,0.32,1726
+Phố Lương Ngọc Quyến,residential,0.319,1920
+Cầu Thăng Long,secondary,0.319,4104
+Phố Nguyễn Du,tertiary,0.319,3135
+Đường Nguyễn Hoàng Tôn,secondary,0.318,2707
+Đường Vạn Xuân,trunk,0.316,8696
+Đường Bưởi,primary,0.315,3188
+Đường Hùng Vương,secondary,0.312,3139
+Đại Dương 1,residential,0.312,960
+Vòng Xoay Bưởi - Vành Đai 2,trunk,0.311,1201
+Đường Trung Thư,tertiary,0.311,1082
 Phố Hàm Long,residential,0.311,1440
-Đường Nguyễn Văn Linh,trunk,0.31,7890
-Phố Nguyễn Du,tertiary,0.31,3130
-Đường Nguyễn Văn Huyên,primary,0.309,3647
-Phố Mạc Thái Tổ,tertiary,0.309,2410
-Phố Ngô Quyền,tertiary,0.308,2248
-Đường Nghi Tàm,tertiary,0.308,2029
-Đường Nguyễn Hoàng Tôn,secondary,0.308,2716
-Đường Vạn Xuân,trunk,0.306,8627
-Đường Bưởi,primary,0.305,3199
-Phố Miếu Đầm,tertiary,0.305,1777
-Đường Lê Đức Thọ,secondary,0.305,6430
-Đường Yên Thường,secondary,0.304,1920
-Đường đê tả Đuống,primary,0.304,1475
-Vòng Xoay Bưởi - Vành Đai 2,trunk,0.303,1200
-Đường Đỗ Mười,trunk,0.302,10609
-Phố Yết Kiêu,tertiary,0.301,576
-Đường Ngô Gia Tự,primary,0.301,7218
+Phố Ngô Quyền,tertiary,0.31,2224
+Phố Phan Tây Nhạc,secondary,0.31,1291
+Đường Nguyễn Văn Linh,trunk,0.309,7925
+Đường Lê Đức Thọ,secondary,0.309,6463
+Đường Yên Sơn,primary,0.308,1440
+Phố Lý Thái Tổ,tertiary,0.308,843
+Phố Hàng Than,tertiary,0.307,2271
+Đường Âu Cơ,primary,0.305,5715
+Cầu vượt An Dương,primary,0.302,749
+Phố Cương Kiên,tertiary,0.302,2121
 Phố Sơn Tây,residential,0.301,960
-Phố Phan Tây Nhạc,secondary,0.3,1326
-Đường Yên Sơn,primary,0.299,1440
-Phố Nguyễn Huy Tưởng,tertiary,0.299,720
-Đường Lý Sơn,trunk,0.298,5400
-Đường Xuân La,tertiary,0.298,2931
-Đường Võ Chí Công,primary,0.295,8564
-Đường Tân Xuân,secondary,0.295,3622
-Phố Yên Phụ,tertiary,0.295,1200
-Phố Đinh Tiên Hoàng,secondary,0.292,1250
-Phố Hàng Than,tertiary,0.292,2253
-Đường Xuân Diệu,tertiary,0.292,2165
-Phố Lê Văn Hưu,tertiary,0.291,1680
-Đường Âu Cơ,primary,0.291,5713
-Đại Dương 1,residential,0.291,960
-Đường Hoàng Tăng Bí,tertiary,0.289,1733
-Đường Xuân Phương,trunk_link,0.287,3832
-Phố Tân Khai,tertiary,0.286,960
-Phố Hàng Cót,tertiary,0.284,770
-Phố Giáp Nhất,secondary,0.284,960
-Phố Trần Thánh Tông,tertiary,0.283,1200
-Đường Hoàng Tùng,primary,0.281,2510
-Đường Phạm Văn Đồng,primary,0.281,12858
-Quốc lộ 3,trunk,0.279,5535
-Phố Nguyễn Trác,secondary,0.277,3399
-Phố Cương Kiên,tertiary,0.277,2010
-Phố Hàng Giầy,residential,0.274,960
-Đường Trung Thư,tertiary,0.274,1016
-Phố Ngô Thì Nhậm,tertiary,0.272,981
-Hầm chui Kim Liên,primary,0.272,1440
-Đường Trương Định,secondary,0.271,3710
-Đường Nguyễn Bình,trunk,0.27,1200
-Phố Vũ Trọng Khánh,secondary,0.27,2682
+Đường Xuân La,tertiary,0.301,2976
+Đường Ngô Gia Tự,primary,0.301,7258
+Phố Nguyễn Trác,secondary,0.298,3431
+Đường đê tả Đuống,primary,0.297,1482
+Đường Hoàng Tăng Bí,tertiary,0.296,1731
+Đường Võ Chí Công,primary,0.296,8572
+Phố Ngô Thì Nhậm,tertiary,0.295,1318
+Đường Phạm Văn Đồng,primary,0.294,12865
+Phố Nguyễn Huy Tưởng,tertiary,0.294,720
+Phố Trần Thánh Tông,tertiary,0.293,1200
+Đường Tân Xuân,secondary,0.292,3466
+Hầm chui Kim Liên,primary,0.292,1440
+Phố Tân Khai,tertiary,0.29,960
+Phố Giáp Nhất,secondary,0.29,960
+Phố Lê Văn Hưu,tertiary,0.289,1680
+Phố Hàng Cót,tertiary,0.289,764
+Đường Đỗ Mười,trunk,0.289,10586
+Đường Xuân Phương,primary,0.288,3840
+Quốc lộ 3,trunk,0.287,5535
+Đường Lý Sơn,trunk,0.284,5379
+Phố Nguyễn Xuân Khoát,tertiary,0.282,1105
+Phố Đại La,primary,0.282,2765
+Phố Nguyễn Lam,tertiary,0.281,1443
+Đường Xuân Diệu,tertiary,0.281,2165
+Phố Nguyễn Văn Viên,primary,0.28,2488
+Đường Hoàng Tùng,primary,0.28,2501
+Đường Nghi Tàm,primary,0.279,2034
+Phố Vũ Trọng Khánh,secondary_link,0.278,2715
+Phố Đinh Tiên Hoàng,secondary,0.278,1240
+Phố Nhổn,trunk,0.278,960
+Phố Yên Phụ,tertiary,0.277,1200
+Phố Đỗ Nhuận,tertiary,0.275,1238
+Phố Hàng Giầy,residential,0.275,960
+Đường Cầu Diễn,trunk,0.274,3860
+Phố Trường Lâm,secondary,0.274,780
+Đường Trương Định,secondary,0.273,3688
+Đường Hoà Sơn,primary,0.271,960
 Vòng xoay Phố Trần Danh Tuyên,primary,0.269,720
-Đường Cầu Diễn,trunk,0.267,3850
-Phố Trường Lâm,secondary,0.267,761
-Phố Nhổn,trunk,0.266,960
-Đường Hoà Sơn,primary,0.265,960
-Phố Đại La,primary,0.265,2730
-Phố Nguyễn Lam,tertiary,0.265,1440
-Đường Giáp Hải,trunk,0.264,1687
-Đường Tân Dân,tertiary,0.263,501
-Quốc lộ 1,motorway,0.263,7118
-Đường Hải Đăng,tertiary,0.261,1920
-Phố Hàng Thùng,tertiary,0.26,1200
-Đường nhánh 422,tertiary,0.258,960
-Phố Trần Xuân Soạn,tertiary,0.256,960
-Phố Cầu Đơ,secondary,0.256,1600
-Phố Văn Miếu,tertiary,0.255,1440
-Phố Nguyễn Văn Viên,primary,0.255,2442
-Phố Trần Vỹ,secondary,0.253,529
-Quốc lộ 6,trunk,0.253,2400
-Phố Nguyễn Xuân Khoát,tertiary,0.251,1077
-Đường Cổ Bi,tertiary,0.251,960
-Phố Lạc Trung,secondary,0.251,960
-Phố Đồng Sợi,residential,0.251,512
-Đường Nguyễn Tri Phương,tertiary,0.25,4302
+Đường nhánh 422,tertiary,0.269,960
+Đường Nguyễn Bình,trunk,0.269,1200
+Đường Giáp Hải,trunk,0.267,1686
+Phố Cầu Đơ,secondary,0.265,1516
+Phố Văn Miếu,tertiary,0.263,1440
+Đường Phương Dung,trunk,0.261,955
+Phố Trần Vỹ,secondary,0.26,545
+Phố Cổ Mai,secondary,0.258,2542
+Đường Hải Đăng,tertiary,0.258,1920
+Quốc lộ 6,trunk,0.257,2400
+Đường Cổ Bi,tertiary,0.254,960
+Đường An Khánh,tertiary,0.254,794
+Phố Hàng Thùng,tertiary,0.254,1200
+Phố Trần Xuân Soạn,tertiary,0.253,960
+Quốc lộ 1,motorway,0.252,7082
+Đường Long Biên – Xuân Quan,primary,0.25,7856
+Phố Nguyễn Khuyến,tertiary,0.25,1839
+Phố Tô Hiến Thành,tertiary,0.25,1440
+Phố Lạc Trung,secondary,0.25,960
 Vòng Xuyến Phố Chu Huy Mân,primary,0.25,1200
-Phố Tô Hiến Thành,tertiary,0.249,1440
-Đường Phương Dung,trunk,0.249,949
-Phố Nguyễn Khuyến,tertiary,0.248,1703
-Đường La Thành,secondary,0.246,2400
-Phố Đỗ Nhuận,tertiary,0.245,1182
-Phố Cổ Mai,secondary,0.245,2526
-Đường Anh Dũng,tertiary,0.245,960
-Cầu vượt Nguyễn Văn Cừ – Hồng Tiến,primary,0.241,802
-Đường Giáp Bát,residential,0.239,720
-Đường Long Biên – Xuân Quan,primary,0.239,7834
-Phố Bế Văn Đàn,residential,0.239,960
-Phố Linh Đường,tertiary,0.238,1523
-Phố Nguyễn Trãi,residential,0.237,1200
-Phố Nguyễn Viết Xuân,residential,0.236,1200
-Đường Liên Mạc,primary,0.236,1917
+Đường Nguyễn Tri Phương,tertiary,0.249,4317
+Phố Đồng Sợi,residential,0.246,506
+Đường Phương Canh,tertiary,0.242,1440
+Đường Liên Mạc,primary,0.242,1908
+Phố Linh Đường,tertiary,0.241,1525
+Đường Giáp Bát,residential,0.241,720
+Cầu vượt Ô Đống Mác,primary,0.241,960
+Đường Xuân Tảo,primary,0.24,4320
+Phố Bế Văn Đàn,residential,0.24,960
+Đường La Thành,secondary,0.24,2402
+Phố Nguyễn Trãi,residential,0.239,1200
+Đường Vũ Lăng,secondary,0.239,4279
+Phố Nguyễn Viết Xuân,residential,0.238,1200
+Đường Thượng Ốc,secondary,0.238,1440
+Cầu vượt Nguyễn Văn Cừ – Hồng Tiến,primary,0.238,818
 Phố Lê Trực,residential,0.236,1680
-Đường Vũ Lăng,secondary,0.235,4275
-Đường Xuân Đỉnh,tertiary,0.234,2902
-Phố Ngọc Hà,tertiary,0.233,1043
-Đường Đê Vàng,secondary,0.232,7318
-Cầu vượt Ô Đống Mác,primary,0.232,960
-Phố Lưu Khánh Đàm,tertiary,0.228,960
-Đường Thượng Ốc,secondary,0.226,1440
-Cầu vượt Tây Mỗ,primary,0.226,960
-Phố Nguyễn Thế Rục,primary,0.226,1920
-Phố Thanh Nhàn,secondary,0.225,1200
-Đường 70 mới,tertiary,0.223,3937
-Đường An Khánh,tertiary,0.221,791
-Đường Lý Thánh Tông,primary,0.221,5061
-Đường 40M Nam Thăng Long,tertiary,0.22,960
-Đường Phương Canh,tertiary,0.22,1440
-Đường An Dương Vương,primary,0.22,4594
-Đường Xuân Tảo,primary,0.22,4320
-Cầu Lạc Trung,secondary,0.219,720
-Phố Việt Hưng,tertiary,0.219,1596
-Đường KĐT Nam Thăng Long,residential,0.218,2640
-Phố Vũ Xuân Thiều,secondary,0.216,1255
-Đường Đông Ngạc,primary,0.216,726
-Phố Đoàn Khuê,primary,0.213,2424
-Đường Nguyễn Quý Trị,tertiary,0.212,1595
-Đường Đa Tốn,tertiary,0.212,1635
-Phố Nguyễn Công Trứ,tertiary,0.21,1450
-Đường Bát Khối,tertiary,0.205,2400
-Đường Thiên Đức,trunk,0.204,960
-Phố Đại Từ,tertiary,0.203,1796
-Đường Hồ Mễ Trì,residential,0.203,1440
-Cầu Giáp Nhất,secondary,0.202,1200
-Phố Huỳnh Tấn Phát,tertiary,0.201,720
-Đường Hoàng Xá,primary,0.201,1381
-Phố Viên,tertiary,0.199,2045
-Đường Phó Đức Chính,secondary,0.199,806
-Đường Thụy Phương,secondary,0.198,1440
-Phố Định Công,tertiary,0.198,960
-Đường Võ Nguyên Giáp,trunk,0.198,2273
-Phố Huyện,primary,0.197,1920
-Ngõ 216 Phố Định Công,secondary,0.196,960
-Đường Đỗ Tông,secondary,0.195,1440
-Đường Bờ tây sông Nhuệ,tertiary,0.195,960
-Đường Chúc Sơn,tertiary,0.194,3061
-Đường Nguyễn Đức Thuận,trunk,0.194,1680
-Đường Châu Văn Liêm,secondary,0.194,2160
-Hầm chui Trung Hòa,trunk,0.194,1920
-Đường Lý Phục Man,secondary,0.192,1680
-Phố Trần Cung,secondary,0.192,1440
-Đường Vành đai 2,trunk,0.188,6092
-Phố Trích Sài,tertiary,0.188,960
-Đường tỉnh 427,primary,0.187,960
-Cầu vượt Nguyễn Văn Huyên,primary,0.187,960
-Phố Nguyễn Cao Luyện,tertiary,0.187,2913
-Cầu Nhật Tân,trunk,0.186,722
-Đường Quang Liệt,tertiary,0.185,1440
-Đại Dương 2,residential,0.184,960
-Phố Tân Mỹ,residential,0.183,1540
-Đường Đại Việt,tertiary,0.181,4832
-Đường 6,secondary,0.181,3546
-Vòng xoay Đường Đại Việt 1,tertiary,0.181,720
-Phố Hoàng Đôn Hoà,tertiary,0.18,576
-Đường Thành Phố 4,tertiary,0.176,960
-Phố Trần Đại Nghĩa,tertiary,0.175,1920
-Đường cao tốc Hà Nội - Bắc Giang,motorway,0.174,960
-Đường Đào Xuyên,tertiary,0.173,720
-Đường Phúc Lợi,tertiary,0.172,2201
-Cầu Tự Khoát,tertiary,0.172,1441
-Đường Ngọc Động,tertiary,0.172,960
-Đường Biển Hồ,tertiary,0.17,1440
-Đường Cổ Loa,tertiary,0.17,879
-Đại lộ Ecopark,trunk,0.167,4602
-Đường 19 Tháng 5,tertiary,0.166,1440
-Đường tỉnh 378,primary,0.166,2914
-Hầm chui Kim Đồng - Giải Phóng,primary,0.166,848
-Cầu vượt Sài Đồng,primary,0.165,1440
-Đại lộ Thăng Long,primary,0.163,19172
-Cầu vượt Mễ Trì,tertiary,0.162,720
-Đường Âu Lạc,residential,0.162,1440
-Phố Võ Thị Sáu,tertiary,0.161,960
-Phố Đào Đình Luyện,secondary,0.161,912
-Cầu Chùa Ngòi,secondary,0.161,720
-Phố Hàn Thuyên,tertiary,0.159,1440
+Phố Ngọc Hà,tertiary,0.236,1051
+Đường Anh Dũng,tertiary,0.235,960
+Phố Nguyễn Công Trứ,tertiary,0.234,1454
+Phố Lưu Khánh Đàm,tertiary,0.233,960
+Đường Cổ Loa,tertiary,0.232,1370
+Phố Nguyễn Thế Rục,primary,0.231,1920
+Đường Hồ Mễ Trì,residential,0.229,1440
+Đường Xuân Đỉnh,tertiary,0.229,2888
+Cầu vượt Tây Mỗ,primary,0.229,960
+Đường Đê Vàng,secondary,0.228,7315
+Đường Đa Tốn,tertiary,0.225,1873
+Đường 70 mới,tertiary,0.225,3953
+Phố Thanh Nhàn,secondary,0.224,1200
+Hầm chui Trung Hòa,trunk,0.224,1920
+Đường Nguyễn Quý Trị,tertiary,0.223,1614
+Đường Lý Thánh Tông,primary,0.223,5035
+Đường An Dương Vương,primary,0.222,4588
+Cầu Giáp Nhất,secondary,0.221,1201
+Ngõ 216 Phố Định Công,secondary,0.219,960
+Phố Việt Hưng,tertiary,0.219,1591
+Đường 40M Nam Thăng Long,tertiary,0.219,960
+Cầu Lạc Trung,secondary,0.217,720
+Phố Vũ Xuân Thiều,secondary,0.217,1256
+Phố Đoàn Khuê,primary,0.216,2436
+Đường Bờ tây sông Nhuệ,tertiary,0.216,960
+Đường Đông Ngạc,primary,0.214,722
+Phố Đại Từ,tertiary,0.214,1809
+Cầu vượt Nút giao Cầu Giấy,trunk,0.213,506
+Cầu vượt Mễ Trì,tertiary,0.212,720
+Phố Định Công,tertiary,0.212,960
+Đường Vành đai 2,trunk,0.211,6124
+Đường Võ Nguyên Giáp,trunk,0.211,2271
+Đường Bát Khối,tertiary,0.209,2400
+Đường Thiên Đức,trunk,0.209,960
+Cầu Nhật Tân,trunk,0.205,726
+Phố Nguyễn Cao Luyện,tertiary,0.202,2911
+Cầu vượt Nguyễn Văn Huyên,primary,0.2,962
+Đường Hoàng Xá,primary,0.2,1406
+Đường Thụy Phương,secondary,0.2,1440
+Phố Huyện,primary,0.199,1920
+Đường Chúc Sơn,tertiary,0.199,3070
+Đường Phó Đức Chính,secondary,0.198,794
+Phố Viên,tertiary,0.198,2045
+Đường Đỗ Tông,secondary,0.197,1440
+Đường tỉnh 427,primary,0.196,960
+Vòng xoay Đường Đại Việt 1,tertiary,0.196,720
+Đường Nguyễn Đức Thuận,trunk,0.195,1680
+Phố Huỳnh Tấn Phát,tertiary,0.194,720
+Đường KĐT Nam Thăng Long,tertiary,0.194,2640
+Đường Châu Văn Liêm,secondary,0.193,2161
+Đường 6,secondary,0.192,3556
+Phố Trần Cung,secondary,0.191,1440
+Đường Quang Liệt,tertiary,0.191,1440
+Đường Lý Phục Man,secondary,0.191,1680
+Đại Dương 2,residential,0.189,960
+Cầu Tự Khoát,tertiary,0.188,1449
+Hầm chui Kim Đồng - Giải Phóng,primary,0.186,841
+Đường Đại Việt,tertiary,0.186,4846
+Phố Trích Sài,tertiary,0.183,960
+Phố Tân Mỹ,residential,0.182,1527
+Đường Thành Phố 4,tertiary,0.182,960
+Phố Hoàng Đôn Hoà,tertiary,0.179,696
+Đường Phúc Lợi,tertiary,0.176,2202
+Đường Đào Xuyên,tertiary,0.174,720
+Phố Trần Đại Nghĩa,tertiary,0.173,1920
+Đường Ngọc Động,tertiary,0.173,960
+Đường Biển Hồ,tertiary,0.173,1440
+Đường Âu Lạc,residential,0.173,1440
+Đường Tỉnh 419,primary,0.172,1200
+Đường tỉnh 378,primary,0.171,2905
+Đại lộ Thăng Long,primary,0.169,19174
+Đường cao tốc Hà Nội - Bắc Giang,motorway,0.169,960
+Đại lộ Ecopark,trunk,0.168,4602
+Đường Ngọc Thụy,primary,0.165,5525
+Đường 19 Tháng 5,tertiary,0.164,1440
+Cầu vượt Sài Đồng,primary,0.163,1440
+Phố Trịnh Văn Bô,secondary,0.162,1204
+Cầu Chùa Ngòi,secondary,0.162,720
+Đường Trường Sa,trunk,0.161,12089
+Đường Chùa Trăm Gian,primary,0.16,960
+Ngõ 250 Đường Phan Trọng Tuệ,tertiary,0.16,980
+Phố Võ Thị Sáu,tertiary,0.159,960
 Đê Phương Trạch,primary,0.159,2400
-Đường Ngọc Thụy,primary,0.157,5531
-Đường Chùa Trăm Gian,primary,0.156,960
-Đường San Hô,tertiary,0.153,756
-Cầu vượt Quốc lộ 5,motorway,0.152,720
-Phố Trịnh Văn Bô,secondary,0.152,1200
-Đường xe máy Cầu Thanh Trì,primary,0.152,547
-Quốc lộ 32,secondary,0.152,1442
-Đường Tây Tựu,primary,0.152,3360
-Ngõ 250 Đường Phan Trọng Tuệ,residential,0.151,970
-Phố Nguyễn Đình Tứ,tertiary,0.149,961
-Hầm chui nút giao đại học Tây Nam,tertiary,0.149,960
-Âu Lạc 1,tertiary,0.148,960
-Phố Vạn Hạnh,tertiary,0.148,1680
-Đường Tỉnh 419,primary,0.145,1200
-Đê Hữu Hồng,primary,0.143,4800
-Quốc lộ 21B,trunk,0.142,1920
-Cầu vượt Nguyễn Chí Thanh,primary,0.141,1440
+Âu Lạc 1,tertiary,0.159,960
+Phố Nguyễn Đình Tứ,tertiary,0.158,961
+Phố Hàn Thuyên,tertiary,0.157,1440
+Quốc lộ 32,secondary,0.155,1440
+Đường tỉnh 382,primary,0.154,960
+Phố Đào Đình Luyện,secondary,0.153,893
+Đường Tây Tựu,primary,0.153,3360
+Phố Vạn Hạnh,tertiary,0.153,1680
+Cầu vượt Nguyễn Chí Thanh,primary,0.151,1440
+Đường xe máy Cầu Thanh Trì,primary,0.15,527
+Phố Huỳnh Văn Nghệ,tertiary,0.15,3360
+Cầu vượt Quốc lộ 5,motorway,0.149,720
+Hầm chui nút giao đại học Tây Nam,tertiary,0.146,960
+Quốc lộ 21B,trunk,0.146,1920
+Đường San Hô,tertiary,0.143,752
+Đường Bắc Thăng Long - Hải Bối,secondary,0.143,2400
+Đường Văn Tiến Dũng,secondary,0.142,1929
 Đường Tà Đáy,tertiary,0.141,1200
-Đường Bắc Thăng Long - Hải Bối,secondary,0.14,2400
-Phố Chu Huy Mân,secondary,0.139,4351
-Phố Huỳnh Văn Nghệ,tertiary,0.139,3360
-Đường tỉnh 382,primary,0.138,960
-Đường Đê,primary,0.134,1920
-Đường Trường Sa,trunk,0.127,11577
-Đường Chu Mạnh Trinh,secondary,0.127,960
-Đường Hạ Dương,primary,0.127,1440
-Phố Lê Lợi,tertiary,0.124,1200
+Phố Chu Huy Mân,secondary,0.14,4352
+Phố Hà Cầu,tertiary,0.139,1080
+Phố Đặng Vũ Hỷ,tertiary,0.138,960
+Đường Phạm Văn Nghị,residential,0.138,1961
+Đường Đê,primary,0.136,1920
+Đường Chu Mạnh Trinh,secondary,0.131,960
+Đường Hạ Dương,primary,0.128,1440
+Cầu vượt Xuân Phương,secondary,0.125,1440
 Đê Tả Sông Hồng,primary,0.123,2400
-Đường Văn Tiến Dũng,secondary,0.123,1920
-Đường Phụng Châu,tertiary,0.122,1440
-Đường Chử Đồng Tử,secondary,0.122,960
-Phố Đặng Vũ Hỷ,tertiary,0.12,960
-Cầu vượt Xuân Phương,secondary,0.118,1440
-Đường Rừng Cọ,tertiary,0.115,971
-Đường tỉnh 377,primary,0.115,3360
-Đường Gia Thượng,secondary,0.115,4088
-Đường Viên Chiếu,tertiary,0.105,3120
-Đường Thủy Trúc,residential,0.103,960
-Đường Phạm Văn Nghị,tertiary,0.099,1936
-Đường Văn Lang,residential,0.095,960
-Đi Pháp Vân,motorway_link,0.093,960
-Đường Chùa Thầy,primary,0.09,1950
-Đường Foresa 1,residential,0.089,720
-Ngõ 885 Đường Tam Trinh,tertiary,0.087,1440
-Cầu Kim Ngưu S3,secondary_link,0.087,720
-Đại lộ Thăng Long (Láng - Hoà Lạc),motorway,0.085,13581
-Phố Văn Tân,residential,0.08,913
-Phạm Văn Nghị,residential,0.08,982
-Đường Song hành Vành đai 4 Hà Nội,primary,0.077,2400
-Phố Hội Xá,secondary,0.077,2641
-Đường Hoàng Sa,trunk,0.076,2881
-Phố Kẻ Giàn,secondary,0.076,720
-Đê tả Sông Hồng,primary,0.074,1920
-Phố Đào Hinh,tertiary,0.064,1440
-Đường Tiên Dung,secondary,0.063,960
-Phố Đào Văn Tập,secondary,0.062,720
-Đường cao tốc Pháp Vân - Cầu Giẽ,motorway,0.06,5760
-Đường liên tỉnh Hà Nội - Hưng Yên,trunk,0.06,2400
-Phố Trần Danh Tuyên,primary,0.059,2400
-Biển Hồ 2,tertiary,0.059,960
-Đường Hoàng Minh Thảo,secondary,0.059,2638
-Ngõ 323 Đường Xuân Đỉnh,residential,0.048,730
-Cầu Đông Trù,trunk,0.047,1920
-Đường Dục Tú,secondary,0.046,1440
-Đường trục phía Nam,trunk,0.043,4320
-Đường Yên Nghĩa,secondary,0.04,1680
-"Đi Đường cao tốc Hà Nội - Bắc Giang, Vành đai 3, Quốc lộ 1",motorway,0.039,720
-Đường Gom Cao Tốc Pháp Vân - Cầu Giẽ,tertiary,0.033,5825
-"Đi Mai Dịch, Cầu Thăng Long",motorway_link,0.03,958
+Phố Lê Lợi,tertiary,0.122,1200
+Đường Rừng Cọ,tertiary,0.121,974
+Đường Phụng Châu,tertiary,0.119,1440
+Đường Gia Thượng,secondary,0.119,4093
+Đường tỉnh 377,primary,0.116,3360
+Phạm Văn Nghị,residential,0.11,1000
+Đê Hữu Hồng,primary,0.11,4800
+Đường Viên Chiếu,tertiary,0.11,3120
+Đường Thủy Trúc,residential,0.107,960
+Đường Chử Đồng Tử,secondary,0.105,960
+Đường Chùa Thầy,primary,0.097,1957
+Đường Foresa 1,residential,0.091,720
+Ngõ 885 Đường Tam Trinh,tertiary,0.086,1440
+Đại lộ Thăng Long (Láng - Hoà Lạc),motorway,0.086,13573
+Phố Văn Tân,residential,0.084,907
+Đường Văn Lang,residential,0.083,960
+Đường Song hành Vành đai 4 Hà Nội,primary,0.082,2400
+Đường Hoàng Sa,trunk,0.079,2883
+Phố Hội Xá,secondary,0.078,2640
+Phố Kẻ Giàn,secondary,0.077,720
+Đê tả Sông Hồng,primary,0.073,1920
+Đi Pháp Vân,motorway_link,0.071,960
+Đường cao tốc Pháp Vân - Cầu Giẽ,motorway,0.065,5762
+Đường Tiên Dung,secondary,0.065,960
+Đường Hoàng Minh Thảo,secondary,0.065,2633
+Phố Trần Danh Tuyên,primary,0.063,2400
+Phố Đào Hinh,tertiary,0.063,1440
+Đường liên tỉnh Hà Nội - Hưng Yên,trunk,0.062,2400
+Cầu Đông Trù,trunk,0.06,1920
+Phố Đào Văn Tập,secondary,0.059,720
+Đường Dục Tú,secondary,0.055,1440
+Cầu Kim Ngưu S3,secondary_link,0.05,720
+Đường trục phía Nam,trunk,0.047,4320
+Biển Hồ 2,tertiary,0.044,960
+"Đi Mai Dịch, Cầu Thăng Long",motorway_link,0.041,960
+Đường Yên Nghĩa,secondary,0.041,1680
+Đường Gom Cao Tốc Pháp Vân - Cầu Giẽ,tertiary,0.037,5837
+Đi Vành đai 3 trên cao,motorway_link,0.031,1920
+"Đi Đường cao tốc Hà Nội - Bắc Giang, Vành đai 3, Quốc lộ 1",motorway,0.031,720
+Đi Cao tốc Pháp Vân - Cầu Giẽ,motorway_link,0.029,1689
 Đi Trung tâm Hà Nội,motorway_link,0.029,720
-Phố Yên Phúc,residential,0.027,960
-Đường Nam Đuống,tertiary,0.026,960
-Đi Vành đai 3 trên cao,motorway_link,0.022,1920
-Đi Hải Phòng,motorway_link,0.021,720
-Cầu vượt Vĩnh Ngọc,trunk,0.02,1200
-Đường cao tốc Hà Nội – Hải Phòng,motorway,0.02,6960
+Đường Nam Đuống,tertiary,0.028,960
+Cầu vượt Vĩnh Ngọc,trunk,0.028,1200
+Phố Yên Phúc,residential,0.024,960
+Đi Hải Phòng,motorway_link,0.023,720
+Đường cao tốc Hà Nội – Hải Phòng,motorway,0.023,6960
+Đi Cổ Linh,motorway_link,0.022,720
+Ngõ 141 Phố Giáp Nhị,residential,0.021,992
 Đường Lê Trần Cẩn,secondary,0.019,960
-Đi Cao tốc Pháp Vân - Cầu Giẽ,motorway_link,0.018,1683
-Ngõ 141 Phố Giáp Nhị,tertiary,0.016,983
-Promenade Road,tertiary,0.015,816
-Đi Cổ Linh,motorway_link,0.014,720
-Đường Lê Xá,secondary,0.013,720
-Đường cao tốc Hà Nội - Thái Nguyên,motorway,0.011,2400
-Sa Đôi,residential,0.011,961
-Đi Bắc Ninh,motorway_link,0.01,1200
+Đường Lê Xá,secondary,0.015,720
+Đường cao tốc Hà Nội - Thái Nguyên,motorway,0.012,2400
+Đi Bắc Ninh,motorway_link,0.011,1200
+Sa Đôi,residential,0.007,960
+"Đường vành đai 3,5",primary,0.007,960
 Đường gom Cao tốc Hà Nội - Bắc Giang,motorway_link,0.006,962
-Đường Lại Yên,tertiary,0.004,960
-"Đường vành đai 3,5",primary,0.004,960
+Đường Lại Yên,tertiary,0.005,960
 Đường Tây Thăng Long,secondary,0.001,960
 Đường Thượng Cát,primary,0.0,960
