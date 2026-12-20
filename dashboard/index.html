@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Giao thông Hà Nội — TV4</title>
+<link rel="stylesheet" href="css/vendor_leaflet.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=4">
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- ============ SIDEBAR: điều hướng ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">🚦</div>
+      <div>
+        <div class="brand-name">Giao thông Hà Nội</div>
+        <div class="brand-sub">TV4 · Giờ Việt Nam (UTC+7)</div>
+      </div>
+    </div>
+
+    <div id="demo-badge" class="demo-badge" hidden>DEMO — dữ liệu mẫu, chưa nối BigQuery</div>
+
+    <nav id="tabs">
+      <button class="tab active" data-page="tongquan">Tổng quan</button>
+      <button class="tab" data-page="theogio">Theo giờ</button>
+      <button class="tab" data-page="toptuyen">Top tuyến</button>
+      <button class="tab" data-page="ban_do">Bản đồ</button>
+      <button class="tab" data-page="nguon">So sánh nguồn</button>
+      <button class="tab" data-page="hientai">Hiện tại</button>
+      <button class="tab" data-page="dubao">Dự báo</button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="foot-title">Thang màu 4 mức</div>
+      <div class="legend-mini">
+        <span><i style="background:#1F9D55"></i>Thoảng</span>
+        <span><i style="background:#C9A000"></i>Đông</span>
+        <span><i style="background:#E07A00"></i>Ùn</span>
+        <span><i style="background:#C00000"></i>Tắc</span>
+      </div>
+      <p class="foot-note">Chỉ số tắc 0–1: 0 thông thoáng, 1 tắc hẳn</p>
+    </div>
+  </aside>
+
+  <!-- ============ NỘI DUNG ============ -->
+  <div class="content">
+  <main>
+
+  <!-- ============ TỔNG QUAN ============ -->
+  <section id="page-tongquan" class="page active">
+    <div class="toolbar">
+      <label>Từ ngày <input type="date" id="dr-start"></label>
+      <label>Đến ngày <input type="date" id="dr-end"></label>
+      <button id="dr-reset" class="btn-secondary">Toàn bộ</button>
+      <span id="dr-info" class="muted"></span>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-label">Tắc trung bình</div>
+        <div class="card-value" id="sc-tac-tb">–</div>
+        <div class="card-note" id="sc-tac-tb-note"></div>
+      </div>
+      <div class="card">
+        <div class="card-label">Tỉ lệ lúc tắc</div>
+        <div class="card-value" id="sc-ti-le-tac">–</div>
+        <div class="card-note">congestion ≥ 0,6</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Số tuyến có dữ liệu</div>
+        <div class="card-value" id="sc-so-tuyen">–</div>
+        <div class="card-note" id="sc-so-tuyen-note"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Xu hướng theo ngày</h2>
+      <div class="chart-box tall"><canvas id="chart-xu-huong"></canvas></div>
+      <p class="muted">Đường đậm: tắc trung bình cả ngày · Đường nhạt: trung bình giờ cao điểm (06:30–09:30, 16:30–19:30)</p>
+    </div>
+
+    <div class="panel">
+      <h2>Tỉ lệ 4 mức tắc theo ngày</h2>
+      <div class="chart-box tall"><canvas id="chart-ti-le-4-muc"></canvas></div>
+      <p class="muted">% số ô 15 phút mỗi ngày · Thoảng &lt; 0,2 · Đông 0,2–0,4 · Ùn 0,4–0,6 · Tắc ≥ 0,6</p>
+    </div>
+  </section>
+
+  <!-- ============ THEO GIỜ ============ -->
+  <section id="page-theogio" class="page">
+    <div class="panel">
+      <h2>Heatmap mức tắc theo thứ × giờ</h2>
+      <div class="heatmap-scroll"><table id="heatmap"></table></div>
+      <div class="legend-bar">
+        <span>Thoảng</span>
+        <div class="scale"></div>
+        <span>Tắc hẳn</span>
+        <span class="muted">(0 → 1)</span>
+      </div>
+      <p class="muted">Giờ Việt Nam. Ô càng đỏ càng tắc. Giờ cao điểm: 06:30–09:30 và 16:30–19:30.</p>
+    </div>
+  </section>
+
+  <!-- ============ TOP TUYẾN ============ -->
+  <section id="page-toptuyen" class="page">
+    <div class="panel">
+      <h2>Top 15 đường tắc nhất giờ cao điểm (ngày thường, 14 ngày gần nhất)</h2>
+      <div class="chart-box tall"><canvas id="chart-top"></canvas></div>
+    </div>
+    <div class="panel">
+      <h2>Danh sách đầy đủ</h2>
+      <div class="table-scroll">
+        <table id="top-table" class="data-table"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ BẢN ĐỒ ============ -->
+  <section id="page-ban_do" class="page">
+    <div class="panel map-panel">
+      <div class="toolbar">
+        <div class="seg">
+          <button id="mode-sang" class="seg-btn active">Cao điểm sáng (7–9h)</button>
+          <button id="mode-chieu" class="seg-btn">Cao điểm chiều (17–19h)</button>
+        </div>
+        <span class="muted">Trung bình ngày thường, 14 ngày gần nhất</span>
+      </div>
+      <div id="map"></div>
+      <div class="legend-map">
+        <span class="lg"><i style="background:#1F9D55"></i> Thoảng &lt; 0,2</span>
+        <span class="lg"><i style="background:#C9A000"></i> Đông 0,2–0,4</span>
+        <span class="lg"><i style="background:#E07A00"></i> Ùn 0,4–0,6</span>
+        <span class="lg"><i style="background:#C00000"></i> Tắc ≥ 0,6</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SO SÁNH NGUỒN ============ -->
+  <section id="page-nguon" class="page">
+    <div class="panel">
+      <h2>TomTom vs HERE trên cùng tuyến (HERE đã hiệu chỉnh về thang TomTom)</h2>
+      <div class="chart-box tall"><canvas id="chart-nguon"></canvas></div>
+      <p class="muted" id="nguon-note"></p>
+    </div>
+  </section>
+
+  <!-- ============ HIỆN TẠI ============ -->
+  <section id="page-hientai" class="page">
+    <div class="panel map-panel">
+      <div class="toolbar">
+        <span id="live-time" class="live-time">–</span>
+        <span id="live-cu" class="live-cu" hidden>⚠ Dữ liệu chưa cập nhật</span>
+        <span class="muted">Mốc 5 phút mới nhất từ <code>traffic_live</code> · tự tải lại mỗi 5 phút</span>
+        <button id="live-refresh" class="btn-secondary">↻ Làm mới</button>
+      </div>
+      <div id="live-empty" class="empty-box" hidden>
+        <p><b>Chưa có dữ liệu live.</b></p>
+        <ol>
+          <li>Mở BigQuery Studio, chạy <code>dashboard/sql/06_live.sql</code> — nếu trả 0 dòng thì <code>traffic_live</code> chưa có dữ liệu (báo TV3).</li>
+          <li>Có kết quả thì <b>Save results → CSV (local file)</b>, lưu thành <code>dashboard/data/live.csv</code>.</li>
+          <li>Bấm <b>↻ Làm mới</b> ở trên.</li>
+        </ol>
+      </div>
+      <div id="map-live"></div>
+      <div class="legend-map">
+        <span class="lg"><i style="background:#1F9D55"></i> Thoảng &lt; 0,2</span>
+        <span class="lg"><i style="background:#C9A000"></i> Đông 0,2–0,4</span>
+        <span class="lg"><i style="background:#E07A00"></i> Ùn 0,4–0,6</span>
+        <span class="lg"><i style="background:#C00000"></i> Tắc ≥ 0,6</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DỰ BÁO ============ -->
+  <section id="page-dubao" class="page">
+    <div class="panel">
+      <div class="toolbar">
+        <span id="dubao-badge" class="demo-badge">Dữ liệu mẫu</span>
+        <label>Đường <select id="db-duong"></select></label>
+        <label>Ngày <select id="db-ngay"></select></label>
+        <label>Tầm <select id="db-tam"></select></label>
+        <span id="db-khoang" class="muted"></span>
+      </div>
+      <div id="dubao-empty" class="empty-box" hidden>
+        <p><b>Chưa có dữ liệu dự báo.</b></p>
+        <p>Trang này dựng bằng file mẫu <code>data/du_bao.csv</code> (sinh bởi <code>gen_du_bao_mau.py</code>).
+           Khi TV1 có bảng <code>traffic_forecast.predictions</code>, chạy
+           <code>.venv/bin/python dashboard/export_bigquery.py --dubao</code> để thay bằng dự báo thật.</p>
+      </div>
+      <div id="dubao-noi-dung">
+        <div class="chart-box tall"><canvas id="chart-du-bao"></canvas></div>
+        <p class="muted">Nét liền: thực tế (traffic_gold) · Nét đứt: dự báo theo tầm đã chọn · Giờ Việt Nam</p>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Sai số theo tầm dự báo (MAE — càng thấp càng tốt)</h2>
+      <div class="table-scroll">
+        <table id="db-sai-so" class="data-table"></table>
+      </div>
+      <p class="muted">Mô hình so với 2 cách đoán đơn giản: "giữ nguyên giá trị gần nhất" và "trung bình cùng giờ".
+         Số dưới đây tính trên dữ liệu mẫu — khi TV1 xong sẽ lấy từ <code>traffic_forecast.evaluation</code>.</p>
+    </div>
+  </section>
+
+  </main>
+  </div>
+</div>
+
+<!-- Lỗi dữ liệu / hướng dẫn nối -->
+<div id="overlay" class="overlay" hidden>
+  <div class="overlay-box">
+    <h2 id="overlay-title">Chưa có dữ liệu</h2>
+    <div id="overlay-body"></div>
+  </div>
+</div>
+
+<script src="js/vendor/chart.umd.js?v=4"></script>
+<script src="js/vendor/leaflet.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
+</body>
+</html>
