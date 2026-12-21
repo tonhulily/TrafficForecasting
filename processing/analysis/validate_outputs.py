@@ -38,6 +38,8 @@ def main():
     check("silver: dong hop le khong co ca rel_speed lan toc do (tru duong dong)",
           s.filter(F.col("is_valid") & ~F.col("is_closed") & F.col("rel_speed").isNull()
                    & F.col("speed_kmh").isNull()).count())
+    check("silver: dong thieu rel_speed (khong dong) phai de trong congestion_index",
+          s.filter(~F.col("is_closed") & F.col("rel_speed").isNull() & F.col("congestion_index").isNotNull()).count())
     check("silver: congestion co gia tri nhung dong khong hop le",
           s.filter(~F.col("is_valid") & ~F.col("is_closed") & F.col("congestion_index").isNotNull()).count())
     check("silver: HERE real-time nhung confidence <= 0.7",

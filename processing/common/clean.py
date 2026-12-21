@@ -146,8 +146,10 @@ def level_col(c):
     return (F.when(c.isNull(), None).when(c < t1, n[0]).when(c < t2, n[1]).when(c < t3, n[2]).otherwise(n[3]))
 
 def step10_derive(df: DataFrame) -> DataFrame:
+    # least() của Spark bỏ qua NULL: thiếu rel_speed (TomTom chỉ có tốc độ) sẽ thành 1 - 1.0 = 0 ("Thoáng") nếu không chặn.
+    # Để trống để Gold suy từ tốc độ (fill_tomtom_from_speed).
     cong = (F.when(F.col("is_closed"), F.lit(1.0))
-             .when(F.col("is_valid"), 1 - F.least(F.col("rel_speed"), F.lit(1.0))))
+             .when(F.col("is_valid") & F.col("rel_speed").isNotNull(), 1 - F.least(F.col("rel_speed"), F.lit(1.0))))
     return (df.withColumn("congestion_index", F.round(cong, 4))
               .withColumn("level", level_col(F.col("congestion_index")))
               .withColumn("rel_speed", F.round("rel_speed", 4))
