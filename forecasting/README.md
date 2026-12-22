@@ -1,128 +1,120 @@
-# forecasting/ — Dự báo chỉ số tắc đường 15 / 30 / 60 phút (TV1)
- 
-Tại một thời điểm, dự báo `congestion` (0–1) của từng tuyến × chiều sau **15, 30 và 60 phút**.
-Kết quả ghi vào BigQuery để TV4 dựng trang dự báo.
- 
-| Việc | Nơi |
+# TV1 · Dự báo ùn tắc Hà Nội
+
+Dự báo `congestion` trên thang 0–1 cho từng đoạn OSM × chiều sau 15, 30 và 60 phút. TV4 lấy `congestion_pred` của mô hình `final_index` và đối chiếu với thực tế theo `target_ts`. Xem [tài liệu bàn giao](TV4_BAN_GIAO.md) để truy vấn hai bảng và xuất CSV cho trang Dự báo.
+
+## 1. Chuẩn bị
+
+Chạy từ **thư mục cha của `forecasting/`** trên máy cá nhân hoặc Colab CPU. Không dùng `processing-vm`. Các module Python chạy độc lập với notebook.
+
+| Tệp | Việc thực hiện |
 |---|---|
-| Dữ liệu vào | `traffic_gold.features_15min` (đã có sẵn đầu vào và đáp án) |
-| Dự báo | `traffic_forecast.predictions` |
-| Bảng đánh giá | `traffic_forecast.evaluation` |
- 
-## Cấu trúc
- 
-| File | Vai trò |
-|---|---|
-| `config.py` | Project, vùng, đường dẫn, mốc chia tập theo thời gian |
-| `extract.py` | Lấy dữ liệu huấn luyện từ BigQuery **một lần**, lưu parquet |
-| `features.py` | Đầu vào, hồ sơ lịch sử của tuyến (không rò rỉ), chia nhóm ngày |
-| `train.py` | Huấn luyện mỗi tầm một LightGBM, chấm trên 7 ngày cuối, ghi bảng đánh giá |
-| `predict.py` | Dự báo **không huấn luyện lại**, ghi `predictions` |
-| `evaluate.py` | Chỉ số, hai cách đoán đơn giản, chấm theo đoạn và theo cả con đường |
- 
-## Xác thực (không có API key trong code)
- 
-- **Colab:** `from google.colab import auth; auth.authenticate_user()`, chọn đúng tài khoản Google đã được cấp quyền trên project.
-- **Máy cá nhân:** `gcloud auth application-default login`.
- 
-Quyền cần có:
- 
-| Việc | Quyền |
-|---|---|
-| `extract`, `train` (không `--write-bq`) | BigQuery Job User (project), Data Viewer (`traffic_gold`) |
-| `train --write-bq`, `predict` | Thêm Data Editor trên dataset `traffic_forecast` |
- 
-**Không ghi vào** `traffic_gold`, `traffic_silver`, `traffic_live`, `traffic_sync`. **Không chạy trên `processing-vm`.**
- 
-## Dữ liệu và mô hình nằm ở đâu
- 
-Repo **chỉ chứa code**. Dữ liệu parquet, mô hình (`lgbm_h*.txt`) và hồ sơ lịch sử (`profile_h*.parquet`)
-nằm trong thư mục `FORECAST_WORK`, không có trong repo (đã loại trong `.gitignore`).
- 
-**Cách A (khuyên dùng): dùng mô hình TV1 đã huấn luyện, chỉ chạy `predict`.**
-1. Mở thư mục Drive của TV1: https://drive.google.com/drive/folders/1uj44888apoy11nOVY-4TO3ECOfEvcKu2?usp=drive_link
-2. Bấm vào tên thư mục ở phía trên → **Sắp xếp (Organize) → Thêm lối tắt (Add shortcut) → Drive của tôi (My Drive)**.
-   Giữ nguyên tên `tv1_forecasting`, khi đó đường dẫn giống hệt trong hướng dẫn bên dưới:
-   `FORECAST_WORK=/content/drive/MyDrive/tv1_forecasting`.
-3. Chạy phần thiết lập trong mục "Chạy trong Colab", kiểm tra bằng `!ls $FORECAST_WORK` (phải thấy `lgbm_h15.txt`),
-   rồi **nhảy thẳng tới bước 3 (`predict`)**.
- 
-Thư mục này chỉ cấp quyền xem. `predict` chỉ đọc nên chạy được, còn `extract` và `train` sẽ không ghi được vào đó.
- 
-**Cách B (tuỳ chọn): tự tái tạo từ đầu** theo thứ tự `extract` → `train` → `predict`.
-Đặt `FORECAST_WORK` trỏ vào một thư mục Drive **của riêng bạn** (không phải thư mục chung ở trên).
-`extract` quét ~3,3 GB, tính vào hạn mức miễn phí chung của cả nhóm, nên chỉ làm khi thật sự cần.
- 
-Cả hai cách đều cần tài khoản Google đăng nhập trong Colab đã được cấp quyền BigQuery (xem mục Xác thực).
- 
-## Chạy trong Colab
- 
+| `config.py` | Lịch, các mốc chia tập, lựa chọn mô hình và thư mục từng lần chạy |
+| `extract.py` | Đọc Gold, kiểm tra chất lượng và tái sử dụng Parquet |
+| `features.py` | Lưới thời gian, độ trễ, hồ sơ lịch sử và 80 đặc trưng |
+| `train.py` | Huấn luyện 9 mô hình, chọn trọng số, xuất đánh giá sáu ngày |
+| `models.py` | Đọc và kiểm tra mô hình, tính dự báo |
+| `evaluate.py` | Chấm hai baseline và Final, kiểm chứng 16–22/12 |
+| `predict.py` | Lệnh riêng để đọc kết quả có sẵn hoặc dự báo ngày mới |
+| `publish.py`, `storage.py` | Kiểm tra tệp, khóa, schema và ghi BigQuery |
+| `test_forecast.py` | Kiểm thử không cần dữ liệu riêng |
+
+### Trên máy cá nhân
+
+Ví dụ với Python 3.11 hoặc 3.12. Đặt `FORECAST_WORK` thành đường dẫn thực của thư mục chứa `TV1_final_20261221_r2`.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r forecasting/requirements.txt
+python -m unittest forecasting.test_forecast
+export FORECAST_WORK="$HOME/tv1_forecasting"
+```
+
+Nếu dùng Google Cloud CLI, chạy `gcloud auth application-default login` trước khi cần BigQuery. Thiết lập xác thực trên môi trường của bạn, giữ khóa và dữ liệu ngoài Git.
+
+### Trên Colab
+
+Mở một notebook trống. Khi đã có mã Python tại gốc repo hoặc thư mục giải nén, chuyển đến thư mục đó bằng `%cd` rồi chạy ô sau. Nguồn trên Drive cần nằm tại `MyDrive/tv1_forecasting/TV1_final_20261221_r2/`. Giữ cả thư mục, gồm chín mô hình, hồ sơ lịch sử, `data/` và kết quả từng kỳ.
+
 ```python
 from google.colab import auth, drive
-auth.authenticate_user()
-drive.mount('/content/drive')
- 
-!git clone https://github.com/tonhulily/TrafficForecasting.git   # nếu chưa merge vào main: thêm -b tv1-forecasting
-%cd TrafficForecasting
-!pip install -q -r forecasting/requirements.txt
+drive.mount("/content/drive")
 %env FORECAST_WORK=/content/drive/MyDrive/tv1_forecasting
+%pip install -q -r forecasting/requirements.txt
+!python -m unittest forecasting.test_forecast
 ```
- 
-`FORECAST_WORK` là nơi lưu parquet, mô hình (`lgbm_h*.txt`) và hồ sơ lịch sử (`profile_h*.parquet`).
-Để trên Drive thì không mất khi phiên Colab kết thúc. Mặc định (không đặt biến) là thư mục `artifacts/`.
- 
-### 1) Lấy dữ liệu (chỉ cách B; một lần, quét ~3,3 GB)
+
+Trong Colab, đặt dấu `!` trước các lệnh `python -m ...` bên dưới. Gọi `auth.authenticate_user()` trong ô Python riêng trước khi đọc hoặc ghi BigQuery. Chọn tài khoản được cấp quyền trên project. Khi xem trước dữ liệu đã chấm ở mục 2, chỉ cần quyền đọc Drive.
+
+## 2. Đã có kết quả Final trên Drive
+
+**Bỏ qua huấn luyện.** Xem trước sáu ngày 09 và 11–15/12/2026. Chương trình đọc bộ hoàn chỉnh gần nhất khớp phiên bản hoặc bộ chỉ định bằng `--result`.
+
+```bash
+python -m forecasting.predict --period 09_15_bo_10
 ```
-!python -m forecasting.extract --dry-run    # xem trước dung lượng quét
-!python -m forecasting.extract
+
+Kiểm tra đường dẫn, 18 tổ hợp ngày × tầm, **8.380.356** dòng dự báo và **36** dòng đánh giá. Nếu đúng và đã sẵn sàng ghi, chạy lại lệnh với `--result TEN_THU_MUC_CHA --write-bq`. Dùng đúng tên vừa in, ví dụ tên bắt đầu bằng `result_6ngay_`. Không thêm phần `/09_15_bo_10` vào đối số này. Chỉ một tiến trình được ghi cùng kỳ tại một thời điểm.
+
+## 3. Kiểm chứng đủ bảy ngày
+
+Sau **08:00 ngày 23/12/2026**, giờ Việt Nam, khi Gold đã đủ dữ liệu tới hết 22/12, chạy lần lượt hai lệnh sau. Bước đầu đọc mô hình đã chốt, kiểm tra dữ liệu lịch sử, chấm bảy ngày và xuất `tv1_final_16_22.zip` cùng 21 tệp Parquet. Bước hai kiểm tra bộ đã tạo.
+
+```bash
+python -m forecasting.evaluate
+python -m forecasting.predict --period 16_22
 ```
-Cả nhóm dùng chung 1 TiB miễn phí mỗi tháng, đừng chạy lặp lại khi đã có file parquet.
- 
-### 2) Huấn luyện và đánh giá (chỉ cách B; khoảng 10–15 phút trên Colab)
+
+Nếu đã chấm kỳ này bằng bản Final trên Colab, có thể bỏ qua lệnh đầu. Sau khi kiểm tra đủ 21 tổ hợp và 36 dòng đánh giá, dùng `--result` như mục 2 rồi thêm `--write-bq`. Đối chiếu hai bảng theo mục 1 và 4 của [tài liệu TV4](TV4_BAN_GIAO.md). Chỉ thông báo cho TV4 những ngày thực sự đã nạp.
+
+## 4. Lệnh riêng để cập nhật ngày mới
+
+**Sau 08:00 ngày 29/12**, khi Gold đủ đến hết 28/12, lệnh dưới đây đọc đặc trưng mới, dự báo 23–28/12 và ghi bảng. Không học lại. Lệnh yêu cầu đúng mô hình đã lưu. Trước đó cần hoàn tất kỳ 16–22/12 để các ngày trên dashboard nối tiếp nhau.
+
+```bash
+python -m forecasting.predict --period 23_28 --write-bq
 ```
-!python -m forecasting.train --write-bq
+
+Muốn xem trước, bỏ `--write-bq`. Bước xem trước của hai kỳ cập nhật vẫn đọc Gold và lưu tệp mới. Để nạp chính bộ đã xem mà không tính lại, truyền thêm `--result` theo tên thư mục `refresh_...` đã in. Sau 08:00 ngày 30/12, tùy chọn chạy `python -m forecasting.predict --period 29 --write-bq`. Báo TV4 kiểm tra ngày mới nhất và làm mới dashboard. Không cần lập lịch hằng ngày.
+
+## 5. Huấn luyện từ đầu khi cần tái tạo
+
+Dùng một thư mục riêng. Lệnh train tự đọc hoặc dùng lại Parquet nếu còn hợp lệ. Lệnh `python -m forecasting.extract` là tùy chọn nếu muốn tải trước. Không chạy lặp lại trên dữ liệu mới vì cả nhóm dùng chung hạn mức truy vấn.
+
+```bash
+export FORECAST_WORK="$HOME/tv1_tai_tao"
+python -m forecasting.train
 ```
-Sinh ra `lgbm_h{15,30,60}.txt`, `profile_h{15,30,60}.parquet`, `eval_full.csv`, và ghi `traffic_forecast.evaluation`.
- 
-### 3) Ghi dự báo (cả hai cách)
-```
-!python -m forecasting.predict --start 2026-12-09 --end 2026-12-15   # 7 ngày kiểm tra, cho TV4 dựng trang
-```
- 
-## Chạy lại sáng 29/12 (và 30/12)
- 
-Dữ liệu mới có trên BigQuery từ khoảng 07:40, nên **chạy sau 08:00**. Không huấn luyện lại:
-```
-!python -m forecasting.predict --dry-run      # kiểm tra trước: số dòng mỗi ngày
-!python -m forecasting.predict                # tự tính: từ ngày sau ngày cuối đã có đến hết hôm qua
-```
-Hoặc chỉ định rõ: `--start 2026-12-16 --end 2026-12-28`.
-Mỗi ngày được xoá dự báo cũ rồi ghi lại, nên chạy lại không bị trùng dòng. Ngày chưa có dữ liệu đặc trưng
-sẽ được bỏ qua và **không** xoá dự báo cũ. Sau khi chạy xong, báo TV4 cập nhật và kiểm tra dashboard.
- 
-## Quy tắc chống rò rỉ
- 
-- Chia tập **theo thời gian**: học các ngày trước, kiểm định 02–08/12 (early stopping), chấm trên **09–15/12**.
-- Dòng học chỉ giữ khi đáp án của nó xảy ra trước ranh giới tập kiểm định / test.
-- Bỏ các ô nội suy (`imputed_share > 0`) khi học, khi chấm và khi dự báo, vì chúng được tính từ cả mốc phía sau.
-- Hồ sơ lịch sử của tuyến (`hist_h`) chỉ tính từ ngày học; với dòng học thì bỏ chính nhóm ngày của nó (5 nhóm).
-- `ts_15min` là UTC. Ngày và `minute_of_day`, `dow` theo giờ Việt Nam. Các mốc cắt trong `config.py` đã đổi múi giờ sẵn.
- 
-## Kết quả trên 09–15/12 (MAE, thang 0–1, cả ngày)
- 
-| Tầm | Giữ nguyên hiện tại | Trung bình lịch sử | LightGBM |
-|---|---|---|---|
-| 15 phút | 0,0654 | 0,0706 | **0,0601** |
-| 30 phút | 0,0692 | 0,0620 | **0,0583** |
-| 60 phút | 0,0783 | 0,0620 | **0,0602** |
- 
-Theo cả con đường (trung bình các đoạn cùng `road_name`): 0,0435 / 0,0429 / 0,0447, cũng thấp hơn cả hai cách đoán đơn giản.
-Bảng đầy đủ (giờ cao điểm, RMSE, trúng đúng mức, bắt được ca tắc, báo tắc là đúng) nằm ở `traffic_forecast.evaluation`.
- 
-## Hạn chế đã biết
- 
-- Mô hình bắt được khoảng 40–50% ca tắc thật (mức "Tắc" chỉ chiếm ~4–5% dữ liệu), thấp hơn cách "giữ nguyên hiện tại";
-  đổi lại khi báo tắc thì đúng khoảng 75–78%.
-- Dự báo không có các ô nội suy nên dashboard có thể thấy vài khoảng trống.
-- Khoảng 14% dòng không có `road_name` nên không nằm trong phần chấm theo cả con đường.
- 
+
+Kết quả gồm `models_*/`, báo cáo `tv1_final_6ngay.zip`, các tệp dự báo và `model_ref.json`. Với bộ tự huấn luyện, truyền `--model DUONG_DAN_DEN_model_ref.json` cho cả `evaluate` và `predict`. Khi bỏ tham số này chương trình chọn bộ Final đã đánh giá ngày 22/12. Đối chiếu kết quả mới trước khi ghi vào bảng chung.
+
+## 6. Đầu ra và quyền truy cập
+
+- Project `project-1e7fe284-72ce-467c-baf`, vùng `us-central1`. Cần quyền tạo job trên project, quyền đọc Gold khi lấy dữ liệu mới và quyền ghi dataset `traffic_forecast` khi nạp. Nếu dataset chưa tồn tại và thiếu quyền tạo, nhờ quản trị viên tạo ở đúng vùng.
+- `traffic_forecast.predictions` có 9 cột theo hợp đồng TV1. Mỗi khóa `(osm_way_id, direction, forecast_ts, horizon_min)` có một dự báo. Phân vùng theo ngày gốc tại Việt Nam, cụm theo `osm_way_id, horizon_min`. Thời điểm lưu theo UTC.
+- `traffic_forecast.evaluation` gồm MAE, RMSE, độ đúng bốn mức, recall và precision mức Tắc cho ba mô hình × ba tầm × hai phạm vi × hai mức tổng hợp. Mỗi kỳ đánh giá có 36 dòng. Cập nhật cuối tháng chỉ ghi bảng dự báo.
+- Khi có `--write-bq`, mã kiểm tra dữ liệu, nạp vào bảng tạm rồi thay các ngày đã chọn trong một giao dịch. Nếu mất kết nối sau khi gửi job, kiểm tra trạng thái và hai bảng trước khi thử lại. Ngày 10/12 có thể còn dữ liệu cũ của lần khác. Lọc đúng phiên bản khi hiển thị.
+- Chỉ ghi dataset `traffic_forecast`. Không ghi vào `traffic_gold`, `traffic_silver`, `traffic_live` hoặc `traffic_sync`. Không đưa khóa, mô hình, dữ liệu hoặc kết quả Drive vào Git.
+
+## Mô hình và dữ liệu
+
+- Dữ liệu nguồn là `traffic_gold.features_15min`. Lần đánh giá ngày 22/12 dùng 17.678.327 dòng. Loại 07/11, 09/11 và 10/12/2026, chỉ lấy `imputed_share = 0`. Ngày 10/12 có sự cố API theo xác nhận của nhóm. Bỏ cả nhãn rơi vào ngày đó, không dùng làm lịch sử cho 11/12 hay 17/12.
+- Tuần đầu tạo lịch sử. Học từ 12/11 đến hết 01/12, chọn số vòng trên 02–04/12, chọn tỷ trọng và ngưỡng trên 05–08/12. Huấn luyện lại đến hết 08/12, cố định 9 mô hình LightGBM 4.6.0 và hồ sơ lịch sử. Mỗi tầm có hai hồi quy và một bộ phân loại bốn mức.
+- Dự báo `final_index` dùng tổ hợp hồi quy. Bộ phân loại trực tiếp `final_class` dùng để phân tích thêm. Đánh giá theo đoạn × chiều và trung bình theo tên đường, cả ngày và giờ cao điểm. Hai mốc so sánh là giữ nguyên hiện tại và trung bình lịch sử theo mốc 15 phút, tách ngày thường và cuối tuần.
+- Sáu ngày 09, 11–15/12 là đánh giá hồi cứu. Số lượt chấm ít hơn số dự báo vì cần nhãn và quan sát sạch ở đích. Không dùng kết quả này làm điểm của tuần 16–22/12.
+- Khi chạy kiểm chứng, xem thêm `common_origins.csv` để so ba tầm trên cùng các điểm xuất phát. Nếu Gold đổi cách hợp nhất nguồn, ghi nhận thay đổi. Dữ liệu nạp theo ngày, không đo độ trễ dự báo trực tiếp theo thời gian thực.
+
+## So sánh sai số trên sáu ngày hợp lệ
+
+MAE theo đoạn × chiều trên ngày 09 và 11–15/12/2026. Mỗi hàng dùng chung các quan sát có đích hợp lệ của tầm đó. MAE càng nhỏ càng tốt.
+
+| Phạm vi | Tầm | Giữ nguyên hiện tại | Trung bình lịch sử | Final |
+|---|---:|---:|---:|---:|
+| Cả ngày | 15 phút | 0,06525 | 0,06790 | **0,05480** |
+| Cả ngày | 30 phút | 0,06955 | 0,06017 | **0,05231** |
+| Cả ngày | 60 phút | 0,07907 | 0,06043 | **0,05421** |
+| Giờ cao điểm | 15 phút | 0,05774 | 0,06397 | **0,04930** |
+| Giờ cao điểm | 30 phút | 0,07604 | 0,06533 | **0,05709** |
+| Giờ cao điểm | 60 phút | 0,08990 | 0,06718 | **0,06129** |
+
+Nguồn là bảng `evaluation` của lần chạy Final ngày 22/12. Xem mục 4 của [tài liệu TV4](TV4_BAN_GIAO.md) để lấy thêm RMSE, tỷ lệ đúng mức, recall và precision của mức Tắc. Tuần kiểm chứng 16–22/12 cần được báo cáo riêng.

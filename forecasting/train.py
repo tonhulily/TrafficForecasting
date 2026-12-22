@@ -1,98 +1,315 @@
-"""Huấn luyện mỗi tầm 15/30/60 phút một mô hình LightGBM, chấm trên 7 ngày cuối.
+"""Huấn luyện 9 mô hình, chọn trọng số trước kỳ kiểm tra và xuất đánh giá sáu ngày."""
 
-    python -m forecasting.train                 # dùng parquet do extract.py tạo
-    python -m forecasting.train --write-bq      # ghi thêm bảng đánh giá vào traffic_forecast.evaluation
-
-Sinh ra trong $FORECAST_WORK: lgbm_h{15,30,60}.txt, profile_h{15,30,60}.parquet, eval_full.csv
-"""
-import argparse
-import time
+import gc
+import hashlib
+import json
+import shutil
 
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-import pyarrow.parquet as pq
 
-from .config import CUT, HORIZONS, LOCATION, PROJECT, VAL_START, WORK
-from .evaluate import score_all, write_evaluation
-from .extract import OUT as DEFAULT_DATA
-from .features import FEATS_BASE, FEATS_H, add_hist, assign_folds, make_profile, prepare
+from .config import (
+    END,
+    LEAVES,
+    NTRAIN,
+    NVAL,
+    REG_ROUNDS,
+    REV,
+    ROUNDS,
+    TASKS,
+    TEST,
+    THREADS,
+    H,
+    parser,
+    require,
+    session,
+)
+from .evaluate import evaluate, export
+from .extract import prepare
+from .features import build, samples
+from .models import base_score, choice, predict_booster
+from .storage import checksum, write_json
 
-PARAMS = dict(objective='regression', metric='mae', learning_rate=0.05,
-              num_leaves=127, min_data_in_leaf=200,
-              feature_fraction=0.8, bagging_fraction=0.8, bagging_freq=1,
-              lambda_l2=1.0, verbose=-1, num_threads=-1, seed=42)
+
+def threshold_on_validation(y, score):
+    # Khảo sát trên tập 05–08/12. Mặc định cần >=100 dự báo để xét mục tiêu precision 60%.
+    cuts = np.arange(1, 100) / 100
+    idx = np.argsort(score)
+    k = np.searchsorted(score[idx], cuts)
+    pos = np.r_[0, np.cumsum(y[idx])]
+    hits = pos[-1] - pos[k]
+    pred = len(score) - k
+    precision = hits / np.maximum(pred, 1)
+    recall = hits / max(1, pos[-1])
+    f1 = 2 * hits / np.maximum(1, pos[-1] + pred)
+    feasible = (precision >= 0.60) & (pred >= 100)
+    if pos[-1] == 0 or not len(y):
+        return dict(threshold=0.5, mode="no_positive", val_n=len(y), val_positives=0)
+    j = int(np.argmax(np.where(feasible, f1, -1))) if feasible.any() else int(np.argmax(f1))
+    return dict(
+        threshold=float(cuts[j]),
+        mode="precision60" if feasible.any() else "fallback_f1",
+        val_n=int(len(y)),
+        val_positives=int(pos[-1]),
+        val_predictions=int(pred[j]),
+        val_precision=float(precision[j]),
+        val_recall=float(recall[j]),
+        val_f1=float(f1[j]),
+    )
 
 
-def load(path) -> pd.DataFrame:
-    cols = (['osm_way_id', 'direction', 'ts_15min', 'road_name'] + FEATS_BASE
-            + [f'target_{h}min' for h in HORIZONS])
-    tbl = pq.read_table(path, columns=cols, read_dictionary=['highway', 'road_name'])  # category: đỡ RAM
-    return prepare(tbl.to_pandas())
+def make_ds(run, x, ys, task, ref=None):
+    target = ys[:, 1].copy() if task == "level" else ys[:, 0] - base_score(run, x, task)
+    return lgb.Dataset(
+        x,
+        label=target,
+        reference=ref,
+        feature_name=run.cols,
+        categorical_feature=["weekday", "highway"],
+    )
 
 
-def train_one(df, h, n_fit, n_val, max_rounds, seed=42):
-    tgt = f'target_{h}min'
-    end = df['ts_15min'] + pd.Timedelta(minutes=h)          # lúc đáp án xảy ra
-    ok = df[tgt].notna().to_numpy()                         # bỏ dòng trống theo từng tầm
-    # Dòng học: đáp án xảy ra trước tập kiểm định. Dòng kiểm định: đáp án xảy ra trước tập test.
-    fit_idx = np.flatnonzero(ok & (end <= VAL_START).to_numpy())
-    val_idx = np.flatnonzero(ok & (df['ts_15min'] >= VAL_START).to_numpy() & (end <= CUT).to_numpy())
-    rng = np.random.default_rng(seed)
-    fit_idx = rng.choice(fit_idx, min(n_fit, len(fit_idx)), replace=False)
-    val_idx = rng.choice(val_idx, min(n_val, len(val_idx)), replace=False)
-    fit, val = df.iloc[fit_idx].copy(), df.iloc[val_idx].copy()
+def params(h, task):
+    p = dict(
+        learning_rate=0.085,
+        num_leaves=LEAVES,
+        min_data_in_leaf=100,
+        max_bin=127,
+        feature_fraction=0.90,
+        bagging_fraction=0.9,
+        bagging_freq=1,
+        lambda_l2=3.0,
+        seed=2026 + h,
+        deterministic=True,
+        force_col_wise=True,
+        num_threads=THREADS,
+        verbosity=-1,
+    )
+    if task == "level":
+        p.update(objective="multiclass", num_class=4, metric="multi_logloss")
+    else:
+        p.update(objective="regression_l1", metric="l1", learning_rate=0.075)
+    if task == "now":
+        p.update(seed=3050 + h, learning_rate=0.065, lambda_l2=1.5)
+    return p
 
-    S, Fo = make_profile(df, h, VAL_START)                  # hồ sơ lịch sử chỉ từ các ngày học
-    add_hist(fit, S, Fo, oof=True)
-    add_hist(val, S, Fo, oof=False)
 
-    dtr = lgb.Dataset(fit[FEATS_H], fit[tgt])
-    dva = lgb.Dataset(val[FEATS_H], val[tgt], reference=dtr)
-    t0 = time.time()
-    model = lgb.train(PARAMS, dtr, num_boost_round=max_rounds, valid_sets=[dva],
-                      callbacks=[lgb.early_stopping(50), lgb.log_evaluation(100)])
-    print(f'h={h}: {time.time() - t0:.0f}s | số cây tốt nhất = {model.best_iteration} '
-          f'| MAE kiểm định = {model.best_score["valid_0"]["l1"]:.4f}')
-    model.save_model(str(WORK / f'lgbm_h{h}.txt'))
-    S.to_parquet(WORK / f'profile_h{h}.parquet')            # predict.py nạp lại, không tính lại
-    return model, S
+def policy(y, p):
+    trials = []
+    for penalty in [0.0, 0.025, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1.0]:
+        z = choice(p, penalty)
+        trials.append(
+            dict(
+                penalty=penalty,
+                accuracy=float((y == z).mean()),
+                severe=float((abs(y - z) >= 2).mean()),
+                recall=float(((z == 3) & (y == 3)).sum() / max(1, (y == 3).sum())),
+            )
+        )
+    # Chọn riêng phương án hạn chế lỗi nặng, luôn giữ đối chứng argmax.
+    a = trials[0]
+    eligible = [
+        u
+        for u in trials
+        if u["accuracy"] >= a["accuracy"] - 0.0015 and u["recall"] >= a["recall"] - 0.01
+    ]
+    return min(eligible, key=lambda k: (k["severe"], -k["accuracy"], k["penalty"]))[
+        "penalty"
+    ], trials
+
+
+def fit_once(run, h, task):
+    model_file = run.store / f"h{h}_{task}.txt"
+    info_file = model_file.with_suffix(".json")
+    vp = run.store / f"val_{h}_{task}.npy"
+    if info_file.is_file() and model_file.is_file() and (task == "level" or vp.is_file()):
+        info = json.loads(info_file.read_text())
+        if (
+            info["signature"] == run.signature
+            and info["features"] == run.cols
+            and info["params"] == params(h, task)
+            and info["digest"] == checksum(model_file)
+            and (task == "level" or info.get("val_digest") == checksum(vp))
+        ):
+            print("Đã có mô hình", h, task, "· dùng lại", flush=True)
+            return info
+    p = params(h, task)
+    x, y = samples(run.samples, h, ["fit"])
+    xv, yv = samples(run.samples, h, ["stop"])
+    require(set(np.unique(y[:, 1])) == set(range(4)), "Thiếu một trong bốn mức khi học")
+    ds = make_ds(run, x, y, task)
+    val = make_ds(run, xv, yv, task, ds)
+    print(h, task, "· chọn số vòng ·", len(y), "mẫu", flush=True)
+    rounds = ROUNDS if task == "level" else REG_ROUNDS
+    model = lgb.train(
+        p,
+        ds,
+        num_boost_round=rounds,
+        valid_sets=[val],
+        callbacks=[lgb.early_stopping(35, verbose=False), lgb.log_evaluation(100)],
+    )
+    steps = int(model.best_iteration or rounds)
+    del ds, val, x, y, xv, yv
+    gc.collect()
+    xb, yb = samples(run.samples, h, ["blend"])
+    pb = predict_booster(run, model, xb, task)
+    info = dict(h=h, task=task, params=p, signature=run.signature, rounds=steps, features=run.cols)
+    if task == "level":
+        yb = yb[:, 1].astype(int)
+        info["penalty"], info["policy_grid"] = policy(yb, pb)
+        cur = xb[:, run.cols.index("now")]
+        info["alerts"] = {
+            name: threshold_on_validation(yb[ix] == 3, pb[ix, 3])
+            for name, ix in [("clear_now", cur < 0.6), ("jam_now", cur >= 0.6)]
+        }
+        a = pb.argmax(1) == yb
+        info["validation_accuracy"] = float(a.mean())
+        # Đo độ nhạy của mô hình khi ẩn sáu cột về liên hệ giữa các đoạn.
+        use = xb[:, run.cols.index("link_n")] > 0
+        for k, c in enumerate(run.cols):
+            if c.startswith("link_"):
+                xb[:, k] = 0.0 if c in ["link_n", "link_strength"] else np.nan
+        no_link = predict_booster(run, model, xb, task).argmax(1) == yb
+        info["mask_links"] = dict(
+            n=int(use.sum()), correct=int(a[use].sum()), masked_correct=int(no_link[use].sum())
+        )
+    else:
+        np.save(vp, np.column_stack([yb[:, 0], pb]), allow_pickle=False)
+        info["val_digest"] = checksum(vp)
+        info["validation_mae"] = float(abs(pb - yb[:, 0]).mean())
+    del xb, yb, pb, model
+    gc.collect()
+    xf, yf = samples(run.samples, h, ["fit", "extra"])
+    info["n_refit"] = len(yf)
+    print(h, task, "· học lại", len(yf), "mẫu ·", steps, "vòng", flush=True)
+    final = lgb.train(
+        p, make_ds(run, xf, yf, task), num_boost_round=steps, callbacks=[lgb.log_evaluation(100)]
+    )
+    tmp = run.cache / model_file.name
+    final.save_model(str(tmp))
+    info["digest"] = checksum(tmp)
+    shutil.copyfile(tmp, model_file)
+    require(checksum(model_file) == info["digest"], "Drive ghi mô hình chưa đủ. Chạy lại ô này.")
+    js = run.cache / info_file.name
+    js.write_text(json.dumps(info, indent=2))
+    partial = info_file.with_suffix(".partial")
+    shutil.copyfile(js, partial)
+    partial.replace(info_file)
+    return info
+
+
+def ready(run):
+    try:
+        if not (run.store / "profile.npz").is_file():
+            return False
+        saved = json.loads((run.store / "finished.json").read_text())
+        return (
+            saved["signature"] == run.signature
+            and checksum(run.store / "profile.npz") == saved["history"]
+            and all(
+                (run.store / f"h{h}_{task}.json").is_file()
+                and checksum(run.store / f"h{h}_{task}.txt")
+                == saved["models"][str(h)][task]["digest"]
+                and saved["models"][str(h)][task]["params"] == params(h, task)
+                for h in H
+                for task in TASKS
+            )
+        )
+    except (FileNotFoundError, KeyError, ValueError):
+        return False
+
+
+def train(run):
+    run.out.mkdir(exist_ok=False, parents=True)
+    _, meta, info, slots, days, changes, note = prepare(run)
+    run.signature = hashlib.sha256(
+        json.dumps(
+            [REV, meta["sha256"], NTRAIN, NVAL, ROUNDS, LEAVES, REG_ROUNDS, lgb.__version__]
+        ).encode()
+    ).hexdigest()
+
+    run.store.mkdir(exist_ok=True)
+    run.snapshot = meta
+    print("Thư mục mô hình", run.store)
+    if ready(run):
+        saved = json.loads((run.store / "finished.json").read_text())
+        run.settings = {int(h): x for h, x in saved["models"].items()}
+        run.cols = saved["cols"]
+        print("Đã khớp dữ liệu và 9 mô hình. Bỏ qua huấn luyện.")
+    else:
+        require(
+            not (run.store / "finished.json").exists(),
+            "Bộ đã lưu không vượt qua kiểm tra. Chọn thư mục học riêng để giữ nguyên phiên bản cũ.",
+        )
+        run.cols = build(run.root, run.out, run.samples, "standard")
+        require(len(run.cols) == len(set(run.cols)) == 80, "Cột học không khớp")
+        shutil.copyfile(run.out / "history.npz", run.store / "profile.npz")
+        shutil.copyfile(run.out / "labels_train.csv", run.store / "labels_train.csv")
+        run.settings = {}
+        for h in H:
+            run.settings[h] = {}
+            for task in TASKS:
+                run.settings[h][task] = fit_once(run, h, task)
+                gc.collect()
+            va, vb = [
+                np.load(run.store / f"val_{h}_{task}.npy", allow_pickle=False)
+                for task in ["score", "now"]
+            ]
+            require(np.array_equal(va[:, 0], vb[:, 0]), "Hai tập chọn trọng số khác nhau")
+            trials = []
+            for i in range(21):
+                w = i / 20
+                er = w * va[:, 1] + (1 - w) * vb[:, 1] - va[:, 0]
+                trials.append([float(abs(er).mean()), float(np.sqrt((er**2).mean())), w])
+            loss, rmse, w = min(trials)
+            run.settings[h]["weight_score"] = w
+            run.settings[h]["selection_mae"] = loss
+            run.settings[h]["selection_rmse"] = rmse
+            print(
+                h,
+                "phút · tỷ trọng hồi quy theo lịch sử và hiện tại",
+                w,
+                "· MAE chọn phối hợp",
+                round(loss, 6),
+                flush=True,
+            )
+        saved = dict(
+            signature=run.signature,
+            cols=run.cols,
+            models=run.settings,
+            history=checksum(run.store / "profile.npz"),
+        )
+        write_json(run.store / "finished.json", saved)
+    print("Bắt đầu đánh giá, không chỉnh mô hình theo điểm kiểm tra.")
+
+    ref = dict(
+        signature=run.signature,
+        snapshot=meta,
+        settings_digest=hashlib.sha256(
+            json.dumps(saved["models"], sort_keys=True).encode()
+        ).hexdigest(),
+    )
+    write_json(run.out / "model_ref.json", ref)
+    print("Tệp dùng cho --model", run.out / "model_ref.json")
+    main = evaluate(run, TEST, END, "09_15_bo_10")
+    if (run.store / "labels_train.csv").is_file():
+        main["labels_train"] = pd.read_csv(run.store / "labels_train.csv")
+    main.update(quality_by_slot=slots, quality_by_day=days, changes=changes)
+
+    report = export(
+        run, main, "tv1_final_6ngay.zip", dict(snapshot=meta, checks=info, message=note)
+    )
+    return report
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--data', default=str(DEFAULT_DATA))
-    ap.add_argument('--n-fit', type=int, default=2_000_000, help='số dòng lấy mẫu để học mỗi tầm')
-    ap.add_argument('--n-val', type=int, default=500_000)
-    ap.add_argument('--max-rounds', type=int, default=1500)
-    ap.add_argument('--write-bq', action='store_true')
-    args = ap.parse_args(argv)
-
-    WORK.mkdir(parents=True, exist_ok=True)
-    df = load(args.data)
-    assign_folds(df)
-    print(f'{len(df):,} dòng | RAM df ≈ {df.memory_usage(deep=True).sum() / 1e9:.1f} GB')
-
-    models, profiles = {}, {}
-    for h in HORIZONS:
-        models[h], profiles[h] = train_one(df, h, args.n_fit, args.n_val, args.max_rounds)
-
-    test = df[(df['ts_15min'] >= CUT) & df['congestion'].notna()].copy()    # 7 ngày cuối
-    for h in HORIZONS:
-        add_hist(test, profiles[h], None, oof=False)
-        m = models[h]
-        test[f'pred_{h}'] = np.clip(m.predict(test[FEATS_H], num_iteration=m.best_iteration), 0, 1)
-
-    ev = score_all(df, test)
-    ev.to_csv(WORK / 'eval_full.csv', index=False)
-    pd.set_option('display.width', 200)
-    print(ev.drop(columns=['eval_start', 'eval_end', 'created_at']).round(4).to_string(index=False))
-
-    if args.write_bq:
-        from google.cloud import bigquery
-        write_evaluation(bigquery.Client(project=PROJECT, location=LOCATION), ev)
-        print(f'Đã ghi {len(ev)} dòng vào traffic_forecast.evaluation')
+    arg = parser("Huấn luyện và đánh giá sáu ngày 09, 11–15/12", train=True)
+    arg.add_argument("--force-read", action="store_true", help="Đọc lại Gold dù có bản lưu")
+    args = arg.parse_args(argv)
+    with session(args, "09_15_bo_10") as run:
+        return train(run)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -1,7 +1,8 @@
-numpy
-pandas
-pyarrow
-lightgbm
-google-cloud-bigquery
-google-cloud-bigquery-storage
-db-dtypes
+numpy>=1.26,<3
+pandas>=2.2,<3
+pyarrow>=15
+lightgbm==4.6.0
+threadpoolctl>=3
+google-cloud-bigquery>=3.25,<4
+google-cloud-bigquery-storage>=2.25,<3
+db-dtypes>=1.2
