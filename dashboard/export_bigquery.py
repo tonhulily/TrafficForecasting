@@ -18,13 +18,14 @@ Cách chạy thủ công:
     .venv/bin/python dashboard/export_bigquery.py --live    # chỉ trang Hiện tại
     .venv/bin/python dashboard/export_bigquery.py --static  # các trang tĩnh
     .venv/bin/python dashboard/export_bigquery.py --all     # cả tất cả
-    .venv/bin/python dashboard/export_bigquery.py --dubao   # dự báo TV1 (khi có bảng)
+    .venv/bin/python dashboard/export_bigquery.py --dubao   # dự báo TV1: du_bao_ds.csv + du_bao/<id>.csv + danh_gia.csv
 
 Cron gợi ý (crontab -e) — live mỗi 15 phút, tĩnh 08:15 mỗi ngày
 (sau khi lịch 08:00 của traffic_viz chạy xong):
     */15 * * * * cd /home/<user>/Project/TrafficForecasting && .venv/bin/python dashboard/export_bigquery.py --live >> dashboard/export.log 2>&1
     15 8 * * *   cd /home/<user>/Project/TrafficForecasting && .venv/bin/python dashboard/export_bigquery.py --static >> dashboard/export.log 2>&1
-Khi TV1 có bảng traffic_forecast.predictions thì thêm --dubao vào lệnh tĩnh.
+Khi TV1 có bảng traffic_forecast.predictions thì thêm một dòng cron riêng chạy --dubao
+(--dubao không đi chung với --static được: các cờ loại trừ nhau).
 
 Nguyên tắc an toàn:
     - Ghi file tạm rồi mới thay thế (dashboard không bao giờ đọc giữa chừng)
@@ -38,6 +39,9 @@ import os
 import pathlib
 import sys
 import tempfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import du_bao_tach  # noqa: E402
 
 try:
     from google.cloud import bigquery
@@ -62,7 +66,9 @@ STATIC_JOBS = {
     "khop_2_nguon": "08_khop_2_nguon.sql",
 }
 # Bật khi TV1 có bảng traffic_forecast.predictions (trang 7 Dự báo)
-DU_BAO_JOB = {"du_bao": "09_du_bao.sql"}
+DU_BAO_JOB = {"du_bao": "09_du_bao.sql", "danh_gia": "10_danh_gia.sql"}
+# Kết quả quá lớn cho một file (~750 tuyến, ~33 MB) -> tách mỗi tuyến một file (xem du_bao_tach.py)
+TACH_THEO_TUYEN = {"du_bao"}
 
 def log(msg: str) -> None:
     print(f"[{datetime.datetime.now().strftime('%d/%m %H:%M:%S')}] {msg}", flush=True)
@@ -79,6 +85,11 @@ def export_one(client: bigquery.Client, out_name: str, sql_file: str) -> None:
         return
     if not rows:
         log(f"TRỐNG {out_name}.csv: 0 dòng -> giữ file cũ")
+        return
+    if out_name in TACH_THEO_TUYEN:
+        rows = [["" if v is None else str(v) for v in row] for row in rows]
+        n = du_bao_tach.ghi(str(DATA_DIR), schema, rows)
+        log(f"OK    du_bao_ds.csv + du_bao/: {n} tuyến, {len(rows)} dòng")
         return
     fd, tmp = tempfile.mkstemp(dir=DATA_DIR, suffix=".tmp")
     try:
@@ -103,7 +114,7 @@ def main() -> None:
     g.add_argument("--live", action="store_true", help="chỉ trang Hiện tại (live.csv)")
     g.add_argument("--static", action="store_true", help="các trang tĩnh (daily, heatmap, ...)")
     g.add_argument("--all", action="store_true", help="cả tất cả (tĩnh + live)")
-    g.add_argument("--dubao", action="store_true", help="dự báo TV1 (du_bao.csv, cần bảng predictions)")
+    g.add_argument("--dubao", action="store_true", help="dự báo TV1 (du_bao_ds.csv + du_bao/<id>.csv + danh_gia.csv)")
     args = ap.parse_args()
     khong_co_flag = not (args.live or args.static or args.all or args.dubao)
     jobs = {}

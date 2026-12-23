@@ -9,12 +9,6 @@
 -- (thong_ke_bao_cao.py sẽ tự dùng file này nếu có)
 -- =====================================================================
 
-SELECT IF(EXTRACT(HOUR FROM ts_5min AT TIME ZONE 'Asia/Ho_Chi_Minh') < 6,
-          'Dem 0-5h', 'Ngay 6-23h') AS khung,
-       ROUND(CORR(congestion_tomtom, congestion_here_adj), 3) AS tuong_quan,
-       ROUND(AVG(ABS(congestion_tomtom - congestion_here_adj)), 3) AS lech_tb
-FROM traffic_gold.way_fused_5min
-WHERE date BETWEEN DATE_SUB(CURRENT_DATE('Asia/Ho_Chi_Minh'), INTERVAL 7 DAY)
-               AND DATE_SUB(CURRENT_DATE('Asia/Ho_Chi_Minh'), INTERVAL 1 DAY)
-  AND n_sources = 2
-GROUP BY ROLLUP(1);
+SELECT khung, tuong_quan, lech_tb
+FROM traffic_viz.khop_2_nguon   -- tính sẵn mỗi sáng trong 00_tao_bang_traffic_viz.sql
+ORDER BY khung;

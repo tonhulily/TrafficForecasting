@@ -23,3 +23,8 @@ HUONG_DAN_TV4.md
 
 # Log cua script export dinh ky
 dashboard/export.log
+
+# Dự báo thật của TV1 (TV1 dặn không đưa lên GitHub). Xuất lại bằng export_bigquery.py --dubao
+dashboard/data/du_bao/
+dashboard/data/du_bao_ds.csv
+dashboard/data/danh_gia.csv

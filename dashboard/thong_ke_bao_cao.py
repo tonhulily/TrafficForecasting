@@ -32,7 +32,7 @@ OUT.mkdir(exist_ok=True)
 MAU_4_MUC = ["#1F9D55", "#C9A000", "#E07A00", "#C00000"]
 CMAP = LinearSegmentedColormap.from_list("tv4", MAU_4_MUC)
 NGAY_NGOAI_LE = {"2026-11-04", "2026-11-07", "2026-11-09"}
-LEVEL_VI = {"Thoang": "Thoảng", "Dong": "Đông", "Un": "Ùn", "Tac": "Tắc"}
+LEVEL_VI = {"Thoang": "Thoáng", "Dong": "Đông", "Un": "Ùn", "Tac": "Tắc"}
 LEVEL_THU_TU = ["Thoang", "Dong", "Un", "Tac"]
 THU_HIENTHI = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]  # thu_so 2..7,1
 
@@ -295,7 +295,7 @@ L.append("| # | Đường | Tắc cao điểm | Mức | Số ô |")
 L.append("|---|---|---|---|---|")
 for i, r in enumerate(top10, 1):
     v = r["tac_cao_diem"]
-    muc_ten = "Tắc" if v >= 0.6 else "Ùn" if v >= 0.4 else "Đông" if v >= 0.2 else "Thoảng"
+    muc_ten = "Tắc" if v >= 0.6 else "Ùn" if v >= 0.4 else "Đông" if v >= 0.2 else "Thoáng"
     so_o_vn = f"{r['so_o']:,}".replace(",", ".")
     L.append(f"| {i} | {r['ten_duong']} | {vn(v)} | {muc_ten} | {so_o_vn} |")
 L.append("\n![Top 10](bieu_do_3_top10.png)\n")
@@ -372,7 +372,7 @@ L.append("![Cao điểm sáng](ban_do_cao_diem_sang.png)\n")
 L.append("![Cao điểm chiều](ban_do_cao_diem_chieu.png)\n")
 
 L.append("---")
-L.append("*Biểu đồ dùng thang màu 4 mức chung nhóm: thoảng #1F9D55 · đông #C9A000 · "
+L.append("*Biểu đồ dùng thang màu 4 mức chung nhóm: thoáng #1F9D55 · đông #C9A000 · "
          "ùn #E07A00 · tắc #C00000. Sinh tự động bởi `dashboard/thong_ke_bao_cao.py`.*")
 
 (OUT / "THONG_KE_BAO_CAO.md").write_text("\n".join(L), encoding="utf-8")

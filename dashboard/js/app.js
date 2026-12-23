@@ -1,6 +1,6 @@
 /* ============================================================
    Dashboard Giao thông Hà Nội — TV4
-   Đọc dữ liệu từ 5 file CSV trong thư mục data/ (xuất từ BigQuery).
+   Đọc dữ liệu từ các file CSV trong thư mục data/ (xuất từ BigQuery).
    Xem dashboard/README.md để biết cách xuất từng file.
    ============================================================ */
 "use strict";
@@ -20,9 +20,11 @@ const HIGHWAY_VI = {
   motorway: "Cao tốc", trunk: "Đường vành đai/quốc lộ", primary: "Đường chính",
   secondary: "Đường cấp 2", tertiary: "Đường cấp 3", residential: "Đường dân cư",
   unclassified: "Đường khác", living_street: "Đường nội bộ",
+  motorway_link: "Nhánh nối cao tốc", trunk_link: "Nhánh nối quốc lộ", primary_link: "Nhánh nối đường chính",
+  secondary_link: "Nhánh nối đường cấp 2", tertiary_link: "Nhánh nối đường cấp 3",
 };
 
-const DATA = { daily: [], heatmap: [], top: [], map: [], nguon: [], live: [], tile: [], dubao: [] };
+const DATA = { daily: [], heatmap: [], top: [], map: [], nguon: [], live: [], tile: [], dubao: [], dsdubao: [], danhgia: [], khop: [] };
 const FILE_NAMES = {
   daily: "daily.csv",
   heatmap: "heatmap.csv",
@@ -32,17 +34,20 @@ const FILE_NAMES = {
   live: "live.csv",
   tile: "ti_le_4_muc.csv",
   dubao: "du_bao.csv",
+  dsdubao: "du_bao_ds.csv",
+  danhgia: "danh_gia.csv",
+  khop: "khop_2_nguon.csv",
 };
 /* File tuỳ chọn: thiếu thì chỉ trang tương ứng báo trống, không chặn dashboard.
    Lưu ý so đúng TÊN FILE CÓ PHẦN MỞ RỘNG ("live.csv", không phải "live"). */
-const OPTIONAL_FILES = new Set(["live.csv", "ti_le_4_muc.csv", "du_bao.csv"]);
+const OPTIONAL_FILES = new Set(["live.csv", "ti_le_4_muc.csv", "du_bao.csv", "du_bao_ds.csv", "danh_gia.csv", "khop_2_nguon.csv"]);
 
 /* ---------- Tiện ích ---------- */
 function fmt(v, digits = 3) {
   if (v === null || v === undefined || Number.isNaN(v)) return "–";
-  return Number(v).toLocaleString("vi-VN", { maximumFractionDigits: digits });
+  return Number(v).toLocaleString("vi-VN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
-function pct(v) { return v === null || v === undefined ? "–" : (v * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "%"; }
+function pct(v) { return v === null || v === undefined ? "–" : (v * 100).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%"; }
 function num(s) { if (s === "" || s === null || s === undefined) return null; const v = Number(s); return Number.isNaN(v) ? null : v; }
 
 function hexToRgb(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
@@ -61,7 +66,7 @@ function scaleColor(v) {
 }
 function levelOf(v) {
   if (v === null) return { name: "–", color: "#94a3b8" };
-  if (v < 0.2) return { name: "Thoảng", color: COLORS.green };
+  if (v < 0.2) return { name: "Thoáng", color: COLORS.green };
   if (v < 0.4) return { name: "Đông", color: COLORS.yellow };
   if (v < 0.6) return { name: "Ùn", color: COLORS.orange };
   return { name: "Tắc", color: COLORS.red };
@@ -93,7 +98,8 @@ function parseCSV(text) {
 async function loadAll() {
   const results = await Promise.allSettled(
     Object.entries(FILE_NAMES).map(async ([key, file]) => {
-      const res = await fetch(`data/${file}`, { cache: "no-store" });
+      let res;
+      try { res = await fetch(`data/${file}`, { cache: "no-store" }); } catch { throw new Error(file); }
       if (!res.ok) throw new Error(file);
       return [key, parseCSV(await res.text())];
     })
@@ -111,6 +117,7 @@ function normalize() {
     date: r.date, cuoi_tuan: String(r.cuoi_tuan).toLowerCase() === "true",
     tac_tb: num(r.tac_tb), tac_cao_diem: num(r.tac_cao_diem),
     ti_le_tac: num(r.ti_le_tac), so_tuyen: num(r.so_tuyen),
+    ti_le_tac_cao_diem: num(r.ti_le_tac_cao_diem),
   })).filter(r => r.date).sort((a, b) => a.date.localeCompare(b.date));
   // Ngày chưa trọn (chỉ có dữ liệu ban đêm) không có số giờ cao điểm → bỏ,
   // nếu không biểu đồ Tổng quan sẽ tụt xuống ở ngày cuối (mục 2a việc cần làm)
@@ -118,14 +125,13 @@ function normalize() {
   if (duTron.length >= 3 && duTron.length >= DATA.daily.length / 2) DATA.daily = duTron;
 
   DATA.heatmap = DATA.heatmap.map(r => ({
-    thu_so: +r.thu_so, thu: r.thu, gio: +r.gio, tac_tb: num(r.tac_tb),
+    thu_so: +r.thu_so, thu: r.thu, gio: +r.gio, tac_tb: num(r.tac_tb), ti_le_un_tac: num(r.ti_le_un_tac),
   }));
 
   DATA.top = DATA.top.map(r => ({
     ten_duong: r.ten_duong, loai_duong: r.loai_duong || "",
-    tac_cao_diem: num(r.tac_cao_diem), so_o: num(r.so_o),
-  })).sort((a, b) => b.tac_cao_diem - a.tac_cao_diem);
-
+    tac_cao_diem: num(r.tac_cao_diem), so_o: num(r.so_o), ti_le_tac: num(r.ti_le_tac),
+  })).sort((a, b) => (b.ti_le_tac ?? -1) - (a.ti_le_tac ?? -1) || b.tac_cao_diem - a.tac_cao_diem);
   DATA.map = DATA.map.map(r => ({
     osm_way_id: r.osm_way_id, ten_duong: r.ten_duong,
     tac_sang: num(r.tac_sang), tac_chieu: num(r.tac_chieu),
@@ -151,6 +157,22 @@ function normalize() {
     ten_duong: r.ten_duong || "", ngay: r.ngay || "", gio: r.gio || "",
     horizon_min: num(r.horizon_min), thuc_te: num(r.thuc_te), du_bao: num(r.du_bao),
   })).filter(r => r.ten_duong && r.ngay);
+
+  DATA.dsdubao = DATA.dsdubao.map(r => ({
+    id: (r.id || "").trim(), ten_duong: (r.ten_duong || "").trim(), loai: r.loai || "", so_doan: num(r.so_doan),
+    ti_le_tac: num(r.ti_le_tac),
+  })).filter(r => r.id && r.ten_duong);
+
+  DATA.danhgia = DATA.danhgia.map(r => ({
+    granularity: r.granularity, model: r.model, horizon_min: num(r.horizon_min), scope: r.scope,
+    mae: num(r.mae), trung_dung_muc: num(r.trung_dung_muc),
+    bat_duoc_ca_tac: num(r.bat_duoc_ca_tac), bao_tac_la_dung: num(r.bao_tac_la_dung),
+    eval_start: r.eval_start || "", eval_end: r.eval_end || "",
+  })).filter(r => r.model && r.horizon_min !== null);
+
+  DATA.khop = DATA.khop.map(r => ({
+    khung: r.khung || "", tuong_quan: num(r.tuong_quan), lech_tb: num(r.lech_tb),
+  }));
 }
 
 /* ---------- Overlay ---------- */
@@ -171,7 +193,7 @@ const MISSING_HTML = (missing) => `
     <li>Chi tiết từng bước xem <code>dashboard/README.md</code>.</li>
   </ol>
   <p>Hoặc kéo-thả trực tiếp các file CSV vào khung dưới đây:</p>
-  <div id="drop-zone">📥 Kéo-thả file CSV vào đây (daily.csv, heatmap.csv, top_duong.csv,<br>ban_do_cao_diem.csv, so_sanh_nguon.csv, live.csv, ti_le_4_muc.csv, du_bao.csv)</div>`;
+  <div id="drop-zone">📥 Kéo-thả file CSV vào đây (daily.csv, heatmap.csv, top_duong.csv,<br>ban_do_cao_diem.csv, so_sanh_nguon.csv, live.csv, ti_le_4_muc.csv,<br>khop_2_nguon.csv, du_bao.csv, danh_gia.csv)</div>`;
 
 function setupDrop() {
   const zone = document.getElementById("drop-zone");
@@ -210,6 +232,7 @@ function activatePage(id) {
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.page === id));
   document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
   document.getElementById("page-" + id).classList.add("active");
+  window.scrollTo(0, 0); // trang mới mở từ đầu, không giữ vị trí cuộn của trang cũ
   if (id === "ban_do") {
     if (!mapObj) initMap();
     window.__map.invalidateSize();
@@ -255,15 +278,17 @@ function renderTongQuan() {
   const tacTb = mean(rows.map(r => r.tac_tb));
   const tiLe = mean(rows.map(r => r.ti_le_tac));
   const soTuyen = mean(rows.map(r => r.so_tuyen));
-  const d0 = new Date(rows[0].date + "T00:00:00"), d1 = new Date(rows[rows.length - 1].date + "T00:00:00");
 
   document.getElementById("sc-tac-tb").textContent = fmt(tacTb);
   document.getElementById("sc-tac-tb").style.color = levelOf(tacTb).color;
   document.getElementById("sc-tac-tb-note").textContent =
-    `từ ${d0.toLocaleDateString("vi-VN")} đến ${d1.toLocaleDateString("vi-VN")} (${rows.length} ngày)`;
+    `${dmy(rows[0].date)} – ${dmy(rows[rows.length - 1].date)} · ${rows.length} ngày`;
   document.getElementById("sc-ti-le-tac").textContent = pct(tiLe);
+  const tiLeCd = mean(rows.map(r => r.ti_le_tac_cao_diem));
+  document.getElementById("sc-ti-le-tac-note").textContent = rows.some(r => r.ti_le_tac_cao_diem !== null)
+    ? `Cả ngày · Giờ cao điểm: ${pct(tiLeCd)}` : "Chỉ số ≥ 0,6 · Cả ngày";
   document.getElementById("sc-so-tuyen").textContent = Math.round(soTuyen).toLocaleString("vi-VN");
-  document.getElementById("sc-so-tuyen-note").textContent = "trung bình mỗi ngày";
+  document.getElementById("sc-so-tuyen-note").textContent = "Trung bình mỗi ngày";
 
   const labels = rows.map(r => {
     const d = new Date(r.date + "T00:00:00");
@@ -282,7 +307,7 @@ function renderTongQuan() {
     data: {
       labels,
       datasets: [
-        { label: "Tắc trung bình cả ngày", data: rows.map(r => r.tac_tb), borderColor: "#C00000", backgroundColor: "#C0000022", tension: 0.25, fill: true, pointRadius: 2, borderWidth: 2 },
+        { label: "Cả ngày", data: rows.map(r => r.tac_tb), borderColor: "#C00000", backgroundColor: "#C0000022", tension: 0.25, fill: true, pointRadius: 2, borderWidth: 2 },
         { label: "Giờ cao điểm", data: rows.map(r => r.tac_cao_diem), borderColor: "#8f8f8f", borderDash: [5, 4], tension: 0.25, pointRadius: 2, borderWidth: 1.5 },
       ],
     },
@@ -290,7 +315,7 @@ function renderTongQuan() {
       responsive: true, maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
       scales: {
-        y: { suggestedMin: 0, suggestedMax: 0.6, title: { display: true, text: "Chỉ số tắc (0–1)" } },
+        y: { suggestedMin: 0, suggestedMax: 0.6, title: { display: true, text: "Chỉ số ùn tắc (0–1)" } },
       },
     },
   });
@@ -299,7 +324,7 @@ function renderTongQuan() {
 /* ---------- Biểu đồ tỉ lệ 4 mức theo ngày (cột chồng, %) ---------- */
 let chartTile = null;
 const MUC_4 = [
-  { key: "Thoang", ten: "Thoảng", mau: COLORS.green },
+  { key: "Thoang", ten: "Thoáng", mau: COLORS.green },
   { key: "Dong", ten: "Đông", mau: COLORS.yellow },
   { key: "Un", ten: "Ùn", mau: COLORS.orange },
   { key: "Tac", ten: "Tắc", mau: COLORS.red },
@@ -342,32 +367,89 @@ function renderTiLe4Muc() {
       plugins: { legend: { position: "bottom" } },
       scales: {
         x: { stacked: true },
-        y: { stacked: true, max: 100, title: { display: true, text: "% số ô 15 phút" } },
+        y: { stacked: true, max: 100, title: { display: true, text: "Tỉ lệ (%)" } },
       },
     },
   });
 }
 
 let drSetup = false;
+const dmy = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "–";
 function setupDateRange() {
   if (drSetup || !DATA.daily.length) return;
   drSetup = true;
   const start = document.getElementById("dr-start"), end = document.getElementById("dr-end");
-  const min = DATA.daily[0].date, max = DATA.daily[DATA.daily.length - 1].date;
-  start.min = end.min = min; start.max = end.max = max;
+  const dates = DATA.daily.map(r => r.date);
+  const min = dates[0], max = dates[dates.length - 1];
   start.value = min; end.value = max;
-  const apply = () => { renderTongQuan(); renderTiLe4Muc(); document.getElementById("dr-info").textContent = ""; };
-  start.addEventListener("change", apply);
-  end.addEventListener("change", apply);
+  document.getElementById("dr-info").textContent = `Chỉ chọn được từ ${dmy(min)} đến ${dmy(max)}`;
+  const apply = () => { veNut(); renderTongQuan(); renderTiLe4Muc(); };
+  const ctx = { dates: new Set(dates), min, max, start: () => start.value, end: () => end.value };
+  const veNut = datePickers([
+    { host: document.getElementById("dp-start"), input: start, pick: d => { start.value = d; if (d > end.value) end.value = d; apply(); } },
+    { host: document.getElementById("dp-end"), input: end, pick: d => { end.value = d; if (d < start.value) start.value = d; apply(); } },
+  ], ctx);
   document.getElementById("dr-reset").addEventListener("click", () => { start.value = min; end.value = max; apply(); });
 }
 
-/* ============================================================
-   TRANG 2 — THEO GIỜ (heatmap)
-   ============================================================ */
+const LICH_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+function datePickers(list, ctx) {
+  const pad = n => String(n).padStart(2, "0");
+  const dongHet = () => list.forEach(x => { x.pop.hidden = true; x.btn.setAttribute("aria-expanded", "false"); });
+  for (const x of list) {
+    x.host.innerHTML = `<button type="button" class="dp-btn" aria-haspopup="dialog" aria-expanded="false"></button><div class="dp-pop" role="dialog" hidden></div>`;
+    x.btn = x.host.querySelector(".dp-btn"); x.pop = x.host.querySelector(".dp-pop");
+    const ve = () => {
+      const [y, m] = x.thang.split("-").map(Number);
+      const lech = (new Date(y, m - 1, 1).getDay() + 6) % 7, soNgay = new Date(y, m, 0).getDate();
+      const s = ctx.start(), e = ctx.end();
+      let h = `<div class="dp-head">
+          <button type="button" class="dp-nav" data-d="-1" aria-label="Tháng trước"${x.thang <= ctx.min.slice(0, 7) ? " disabled" : ""}>‹</button>
+          <b>Tháng ${m}/${y}</b>
+          <button type="button" class="dp-nav" data-d="1" aria-label="Tháng sau"${x.thang >= ctx.max.slice(0, 7) ? " disabled" : ""}>›</button>
+        </div><div class="dp-grid">` + ["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map(t => `<span class="dp-wd">${t}</span>`).join("") +
+        "<span></span>".repeat(lech);
+      for (let d = 1; d <= soNgay; d++) {
+        const iso = `${y}-${pad(m)}-${pad(d)}`, co = ctx.dates.has(iso);
+        const cls = "dp-day" + (iso === x.input.value ? " sel" : "") + (co && iso >= s && iso <= e ? " in" : "");
+        const tip = co ? dmy(iso) : iso < ctx.min ? "Dữ liệu bắt đầu từ " + dmy(ctx.min) : iso > ctx.max ? "Chưa có dữ liệu" : "Không có dữ liệu ngày này";
+        h += `<button type="button" class="${cls}" data-iso="${iso}" title="${tip}"${co ? "" : " disabled"}>${d}</button>`;
+      }
+      x.pop.innerHTML = h + `</div><div class="dp-foot">Chỉ chọn được từ <b>${dmy(ctx.min)}</b> đến <b>${dmy(ctx.max)}</b>. Ngày mờ: không có dữ liệu.</div>`;
+    };
+    x.btn.addEventListener("click", () => {
+      const mo = x.pop.hidden;
+      dongHet();
+      if (!mo) return;
+      x.thang = x.input.value.slice(0, 7); ve();
+      x.pop.hidden = false; x.btn.setAttribute("aria-expanded", "true");
+    });
+    x.pop.addEventListener("click", e => {
+      const n = e.target.closest(".dp-nav");
+      if (n && !n.disabled) {
+        const [y, m] = x.thang.split("-").map(Number), t = new Date(y, m - 1 + +n.dataset.d, 1);
+        x.thang = `${t.getFullYear()}-${pad(t.getMonth() + 1)}`; ve(); return;
+      }
+      const d = e.target.closest(".dp-day");
+      if (d && !d.disabled) { dongHet(); x.pick(d.dataset.iso); x.btn.focus(); }
+    });
+  }
+  document.addEventListener("mousedown", e => { if (!e.target.closest(".dp")) dongHet(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") dongHet(); });
+  const veNut = () => list.forEach(x => { x.btn.innerHTML = LICH_ICON + `<span>${dmy(x.input.value)}</span>`; });
+  veNut();
+  return veNut;
+}
+
+const HM_MAX = 0.4;
+function shareColor(s) { return mix("#FBEFEF", "#B00000", Math.min(s / HM_MAX, 1)); }
+
 function renderTheoGio() {
+  const theoTiLe = DATA.heatmap.some(r => r.ti_le_un_tac !== null);
+  document.getElementById("hm-legend-tile").hidden = !theoTiLe;
+  document.getElementById("hm-legend-tb").hidden = theoTiLe;
   const cell = {};
-  for (const r of DATA.heatmap) cell[`${r.thu_so}|${r.gio}`] = r.tac_tb;
+  for (const r of DATA.heatmap) cell[`${r.thu_so}|${r.gio}`] = theoTiLe ? r.ti_le_un_tac : r.tac_tb;
   const t = document.getElementById("heatmap");
   let html = "<thead><tr><th>Thứ</th>";
   for (let g = 0; g < 24; g++) html += `<th>${g}</th>`;
@@ -378,10 +460,17 @@ function renderTheoGio() {
       const v = cell[`${thu}|${g}`];
       const v0 = v === undefined ? null : v;
       const peak = (g === 7 || g === 8 || g === 17 || g === 18) ? ' data-peaked="1"' : "";
-      const col = v0 === null ? "#f1f5f9" : scaleColor(v0);
-      const txt = v0 === null ? "–" : v0.toFixed(2).replace(".", ",");
-      const dark = v0 !== null && (v0 > 0.5 || v0 < 0.12);
-      html += `<td${peak} style="background:${col};${dark ? "color:#fff" : ""}" title="${THU_SO_LABEL[thu]} ${g}h: ${fmt(v0)}">${txt}</td>`;
+      let col, txt, dark, tip;
+      if (v0 === null) {
+        col = "#f1f5f9"; txt = "–"; dark = false; tip = "Không có dữ liệu";
+      } else if (theoTiLe) {
+        col = shareColor(v0); txt = Math.round(v0 * 100); dark = v0 / HM_MAX > 0.55;
+        tip = `${pct(v0)} đoạn đường ùn tắc`;
+      } else {
+        col = scaleColor(v0); txt = v0.toFixed(2).replace(".", ","); dark = v0 > 0.5 || v0 < 0.12;
+        tip = `Chỉ số ùn tắc trung bình: ${fmt(v0)}`;
+      }
+      html += `<td${peak} style="background:${col};${dark ? "color:#fff" : ""}" title="${THU_SO_LABEL[thu]} ${g}h: ${tip}">${txt}</td>`;
     }
     html += "</tr>";
   }
@@ -396,6 +485,7 @@ let chartTop = null;
 
 function renderTop() {
   const rows = DATA.top.slice(0, 15);
+  const theoTiLe = rows.some(r => r.ti_le_tac !== null);   // CSV cũ chưa có cột ti_le_tac
   const ctx = document.getElementById("chart-top");
   if (chartTop) chartTop.destroy();
   chartTop = new Chart(ctx, {
@@ -403,33 +493,49 @@ function renderTop() {
     data: {
       labels: rows.map(r => r.ten_duong),
       datasets: [{
-        label: "Tắc trung bình giờ cao điểm",
-        data: rows.map(r => r.tac_cao_diem),
-        backgroundColor: rows.map(r => levelOf(r.tac_cao_diem).color),
+        label: theoTiLe ? "Tần suất tắc" : "Chỉ số ùn tắc trung bình giờ cao điểm",
+        data: rows.map(r => theoTiLe ? (r.ti_le_tac === null ? null : r.ti_le_tac * 100) : r.tac_cao_diem),
+        backgroundColor: theoTiLe ? COLORS.red : rows.map(r => levelOf(r.tac_cao_diem).color),
         borderRadius: 4,
       }],
     },
     options: {
       indexAxis: "y",
       responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: c => {
+              const r = rows[c.dataIndex];
+              return theoTiLe ? [`Tần suất tắc: ${pct(r.ti_le_tac)}`, `Chỉ số trung bình: ${fmt(r.tac_cao_diem)}`]
+                : `Chỉ số trung bình: ${fmt(r.tac_cao_diem)}`;
+            },
+          },
+        },
+      },
       scales: {
-        x: { suggestedMin: 0, suggestedMax: 0.7, title: { display: true, text: "Chỉ số tắc (0–1)" } },
+        x: theoTiLe
+          ? { min: 0, max: 100, ticks: { callback: v => v + "%" }, title: { display: true, text: "Tần suất tắc giờ cao điểm (%)" } }
+          : { suggestedMin: 0, suggestedMax: 0.7, title: { display: true, text: "Chỉ số ùn tắc (0–1)" } },
       },
     },
   });
-  renderTopTable();
+  renderTopTable(theoTiLe);
 }
 
-function renderTopTable() {
+function renderTopTable(theoTiLe) {
   const rows = DATA.top;
-  let html = "<thead><tr><th>#</th><th>Đường</th><th>Loại</th><th>Tắc cao điểm</th><th>Mức</th><th>Số ô dữ liệu</th></tr></thead><tbody>";
+  let html = "<thead><tr><th>#</th><th>Tuyến đường</th><th>Loại đường</th>" +
+    (theoTiLe ? "<th>Tần suất tắc</th>" : "") +
+    "<th>Chỉ số trung bình</th>" + (theoTiLe ? "" : "<th>Mức độ</th>") + "<th>Số bản ghi</th></tr></thead><tbody>";
   rows.forEach((r, i) => {
     const lv = levelOf(r.tac_cao_diem);
     html += `<tr><td>${i + 1}</td><td><b>${r.ten_duong}</b></td>
       <td><span class="type-tag">${HIGHWAY_VI[r.loai_duong] || r.loai_duong || "–"}</span></td>
+      ${theoTiLe ? `<td><b>${pct(r.ti_le_tac)}</b></td>` : ""}
       <td>${fmt(r.tac_cao_diem)}</td>
-      <td><span class="pill" style="background:${lv.color}">${lv.name}</span></td>
+      ${theoTiLe ? "" : `<td><span class="pill" style="background:${lv.color}">${lv.name}</span></td>`}
       <td>${r.so_o === null ? "–" : r.so_o.toLocaleString("vi-VN")}</td></tr>`;
   });
   document.getElementById("top-table").innerHTML = html + "</tbody>";
@@ -483,10 +589,10 @@ function drawMap() {
     const col = v === null ? "#94a3b8" : levelOf(v).color;
     L.polyline(latlngs, { color: col, weight: 3.5, opacity: 0.9 })
       .bindPopup(
-        `<b>${r.ten_duong || "(không tên)"}</b><br>` +
+        `<b>${r.ten_duong || "(Chưa có tên)"}</b><br>` +
         `Cao điểm sáng: <b>${fmt(r.tac_sang)}</b> (${levelOf(r.tac_sang).name})<br>` +
         `Cao điểm chiều: <b>${fmt(r.tac_chieu)}</b> (${levelOf(r.tac_chieu).name})` +
-        `<br><span style="color:#64748b">osm_way_id ${r.osm_way_id}</span>`
+        `<br><span style="color:#64748b">Mã OSM: ${r.osm_way_id}</span>`
       )
       .addTo(mapLayers);
     bounds.push(...latlngs);
@@ -507,8 +613,6 @@ let chartNguon = null;
 function renderNguon() {
   const rows = DATA.nguon;
   const labels = rows.map(r => r.gio + "h");
-  document.getElementById("nguon-note").textContent =
-    `Trung bình theo giờ các ngày gần nhất, chỉ tính các ô có cả 2 nguồn (n_sources = 2). HERE đã hiệu chỉnh về thang TomTom.`;
   if (chartNguon) { chartNguon.destroy(); }
   chartNguon = new Chart(document.getElementById("chart-nguon"), {
     type: "line",
@@ -523,9 +627,25 @@ function renderNguon() {
     options: {
       responsive: true, maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
-      scales: { y: { suggestedMin: 0, suggestedMax: 0.7, title: { display: true, text: "Chỉ số tắc (0–1)" } } },
+      scales: { y: { suggestedMin: 0, suggestedMax: 0.7, title: { display: true, text: "Chỉ số ùn tắc (0–1)" } } },
     },
   });
+  renderKhop();
+}
+
+function renderKhop() {
+  const panel = document.getElementById("khop-panel");
+  if (!panel) return;
+  panel.hidden = !DATA.khop.length;
+  if (!DATA.khop.length) return;
+  const TEN = { "": "Cả ngày", "Ngay 6-23h": "Ban ngày 6–23h", "Dem 0-5h": "Ban đêm 0–5h" };
+  const thuTu = ["", "Ngay 6-23h", "Dem 0-5h"];
+  const rows = [...DATA.khop].sort((a, b) => thuTu.indexOf(a.khung) - thuTu.indexOf(b.khung));
+  let html = "<thead><tr><th>Khung giờ</th><th>Hệ số tương quan</th><th>Chênh lệch trung bình</th></tr></thead><tbody>";
+  for (const r of rows) {
+    html += `<tr><td><b>${TEN[r.khung] || r.khung}</b></td><td>${fmt(r.tuong_quan)}</td><td>${fmt(r.lech_tb)}</td></tr>`;
+  }
+  document.getElementById("khop-table").innerHTML = html + "</tbody>";
 }
 
 /* ============================================================
@@ -554,9 +674,9 @@ function drawLive() {
     // Màu theo 4 mức chung nhóm để khớp chú thích (như trang 4)
     L.polyline(latlngs, { color: v === null ? "#94a3b8" : levelOf(v).color, weight: 3.5, opacity: 0.9 })
       .bindPopup(
-        `<b>${r.ten_duong || "(không tên)"}</b><br>` +
-        `Hiện tại: <b>${fmt(v)}</b> (${levelOf(v).name})` +
-        `<br><span style="color:#64748b">osm_way_id ${r.osm_way_id}</span>`
+        `<b>${r.ten_duong || "(Chưa có tên)"}</b><br>` +
+        `Chỉ số ùn tắc: <b>${fmt(v)}</b> (${levelOf(v).name})` +
+        `<br><span style="color:#64748b">Mã OSM: ${r.osm_way_id}</span>`
       )
       .addTo(mapLiveLayers);
     bounds.push(...latlngs);
@@ -617,55 +737,161 @@ function startLiveTimer() {
 }
 
 /* ============================================================
-   TRANG 7 — DỰ BÁO (du_bao.csv; khi TV1 xong thay bằng
-   export_bigquery.py --dubao từ traffic_forecast.predictions)
+   TRANG 7 — DỰ BÁO
+   Dữ liệu thật (export_bigquery.py --dubao): data/du_bao_ds.csv = danh sách ~750 tuyến,
+   data/du_bao/<id>.csv = dự báo của từng tuyến, chỉ tải khi người dùng chọn tuyến đó.
+   Chưa có danh sách thì dùng file mẫu data/du_bao.csv (gộp mọi tuyến trong một file).
    ============================================================ */
 let chartDuBao = null, dubaoSetup = false;
+const DB = { tach: false, ds: [], ten: "", tam: null, ngay: "", rows: [], cache: new Map(), goiY: [], chon: -1 };
 
 const DB_SLOT = r => r.ngay + " " + r.gio; // khoá sắp xếp theo thời gian
+const THU_VN = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+const boDau = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+const boTienTo = s => s.replace(/^(duong|pho|ngo|quoc lo|dai lo|cau)\s+/, "");
 
 function renderDuBao() {
   const box = document.getElementById("dubao-empty");
   const panel = document.getElementById("dubao-noi-dung");
-  if (!DATA.dubao.length) {
-    if (box) box.hidden = false;
-    if (panel) panel.hidden = true;
+  DB.tach = DATA.dsdubao.length > 0;
+  if (!DB.tach && !DATA.dubao.length) {
+    box.hidden = false; panel.hidden = true;
     return;
   }
-  if (box) box.hidden = true;
-  if (panel) panel.hidden = false;
+  box.hidden = true; panel.hidden = false;
+  document.getElementById("dubao-badge").hidden = DB.tach || DATA.danhgia.length > 0;
+  if (dubaoSetup) return;
+  dubaoSetup = true;
 
-  if (!dubaoSetup) {
-    dubaoSetup = true;
-    const duong = document.getElementById("db-duong");
-    const ngay = document.getElementById("db-ngay");
-    const tam = document.getElementById("db-tam");
-    for (const d of [...new Set(DATA.dubao.map(r => r.ten_duong))].sort((a, b) => a.localeCompare(b, "vi"))) {
-      duong.add(new Option(d, d));
-    }
-    for (const d of ["", ...new Set(DATA.dubao.map(r => r.ngay))].sort()) {
-      if (d === "") { ngay.add(new Option("Tất cả các ngày", "")); continue; }
-      ngay.add(new Option(new Date(d + "T00:00:00").toLocaleDateString("vi-VN"), d));
-    }
-    const tams = [...new Set(DATA.dubao.map(r => r.horizon_min))].filter(v => v !== null).sort((a, b) => a - b);
-    tam.innerHTML = "";
-    for (const t of tams) tam.add(new Option(t + " phút", t));
-    duong.addEventListener("change", drawDuBao);
-    ngay.addEventListener("change", drawDuBao);
-    tam.addEventListener("change", drawDuBao);
+  if (DB.tach) {
+    DB.ds = DATA.dsdubao.map(r => ({ id: r.id, ten: r.ten_duong, loai: r.loai, so_doan: r.so_doan, ti_le_tac: r.ti_le_tac }));
+  } else {
+    const dem = {};
+    for (const r of DATA.dubao) dem[r.ten_duong] = (dem[r.ten_duong] || 0) + 1;
+    DB.ds = Object.keys(dem).sort((a, b) => dem[b] - dem[a]).map(ten => ({ id: null, ten, loai: "", so_doan: null }));
   }
+  for (const t of DB.ds) t.khoa = boDau(t.ten);
+
+  const chips = document.getElementById("db-chips");
+  chips.innerHTML = DB.ds.slice(0, 8).map((t, i) =>
+    `<button class="chip" data-i="${i}">${t.ten.replace(/^(Đường|Phố) (?=\p{Lu})/u, "")}</button>`).join("");
+  chips.addEventListener("click", e => {
+    const b = e.target.closest(".chip");
+    if (b) chonTuyen(DB.ds[+b.dataset.i]);
+  });
+
+  const tim = document.getElementById("db-tim");
+  const goiY = document.getElementById("db-goi-y");
+  tim.addEventListener("input", () => { DB.chon = -1; veGoiY(tim.value); });
+  tim.addEventListener("focus", () => veGoiY(tim.value));
+  tim.addEventListener("blur", () => setTimeout(() => { goiY.hidden = true; }, 150));
+  tim.addEventListener("keydown", e => {
+    if (goiY.hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = DB.goiY.length;
+      if (!n) return;
+      DB.chon = (DB.chon + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
+      veGoiY(tim.value, true);
+    } else if (e.key === "Enter") {
+      const t = DB.goiY[DB.chon >= 0 ? DB.chon : 0];
+      if (t) { chonTuyen(t); tim.blur(); }
+    } else if (e.key === "Escape") {
+      tim.blur();
+    }
+  });
+  goiY.addEventListener("mousedown", e => {
+    const d = e.target.closest(".gy");
+    if (d) { e.preventDefault(); chonTuyen(DB.goiY[+d.dataset.i]); tim.blur(); }
+  });
+
+  document.getElementById("db-ngay").addEventListener("change", e => { DB.ngay = e.target.value; drawDuBao(); });
+  document.getElementById("db-tam").addEventListener("click", e => {
+    const b = e.target.closest(".seg-btn");
+    if (!b) return;
+    DB.tam = +b.dataset.tam;
+    for (const x of document.querySelectorAll("#db-tam .seg-btn")) x.classList.toggle("active", x === b);
+    drawDuBao();
+  });
+
+  const lon = DB.ds.filter(t => (t.so_doan || 0) >= 20 && t.ti_le_tac !== null && t.ti_le_tac !== undefined);
+  chonTuyen(lon.length ? lon.reduce((a, b) => (b.ti_le_tac > a.ti_le_tac ? b : a)) : DB.ds[0]);
+}
+
+function veGoiY(q, giuDanhSach = false) {
+  const goiY = document.getElementById("db-goi-y");
+  if (!giuDanhSach) {
+    const tu = boDau(q.trim()).split(/\s+/).filter(Boolean);
+    if (!tu.length) {
+      DB.goiY = DB.ds.slice(0, 12);
+    } else {
+      const q0 = tu.join(" ");
+      DB.goiY = DB.ds.filter(t => tu.every(w => t.khoa.includes(w)))
+        .map(t => ({ t, dau: boTienTo(t.khoa).startsWith(q0) || t.khoa.startsWith(q0) ? 0 : 1 }))
+        .sort((a, b) => a.dau - b.dau)
+        .slice(0, 12).map(x => x.t);
+    }
+  }
+  const tieuDe = q.trim() ? "" : `<div class="gy-dau">Tuyến chính · Nhập tên để tìm trong ${DB.ds.length.toLocaleString("vi-VN")} tuyến</div>`;
+  goiY.innerHTML = DB.goiY.length
+    ? tieuDe + DB.goiY.map((t, i) =>
+        `<div class="gy${i === DB.chon ? " on" : ""}" data-i="${i}"><b>${t.ten}</b>` +
+        (t.loai ? `<span class="type-tag">${HIGHWAY_VI[t.loai] || t.loai}</span>` : "") +
+        (t.so_doan ? `<span class="muted">${t.so_doan} đoạn</span>` : "") + "</div>").join("")
+    : `<div class="gy-trong">Không tìm thấy tuyến phù hợp với "${q.trim()}". Hãy thử nhập ngắn hơn, ví dụ chỉ tên riêng của tuyến.</div>`;
+  goiY.hidden = false;
+}
+
+async function chonTuyen(t) {
+  if (!t) return;
+  DB.ten = t.ten;
+  document.getElementById("db-goi-y").hidden = true;
+  document.getElementById("db-tim").value = "";
+  document.getElementById("db-ten").textContent = t.ten;
+  document.getElementById("db-mota").textContent =
+    [HIGHWAY_VI[t.loai] || t.loai, t.so_doan ? `${t.so_doan} đoạn đường` : ""].filter(Boolean).join(" · ");
+  try {
+    DB.rows = await taiTuyen(t);
+  } catch {
+    DB.rows = [];
+    document.getElementById("db-mota").textContent = "Không tải được dữ liệu của tuyến này. Vui lòng mở dashboard qua http://localhost.";
+  }
+  if (DB.ten !== t.ten) return; // người dùng đã chọn tuyến khác trong lúc đang tải
+
+  const tams = [...new Set(DB.rows.map(r => r.horizon_min))].filter(v => v !== null).sort((a, b) => a - b);
+  if (!tams.includes(DB.tam)) DB.tam = tams[0] ?? null;
+  document.getElementById("db-tam").innerHTML = tams.map(m =>
+    `<button class="seg-btn${m === DB.tam ? " active" : ""}" data-tam="${m}">${m} phút</button>`).join("");
+  const ngays = [...new Set(DB.rows.map(r => r.ngay))].sort();
+  if (!ngays.includes(DB.ngay)) DB.ngay = "";
+  document.getElementById("db-ngay").innerHTML = `<option value="">Tất cả các ngày</option>` +
+    ngays.map(d => {
+      const x = new Date(d + "T00:00:00");
+      return `<option value="${d}"${d === DB.ngay ? " selected" : ""}>${THU_VN[x.getDay()]} ${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}</option>`;
+    }).join("");
   drawDuBao();
 }
 
+async function taiTuyen(t) {
+  if (!DB.tach) return DATA.dubao.filter(r => r.ten_duong === t.ten);
+  if (DB.cache.has(t.id)) return DB.cache.get(t.id);
+  const res = await fetch(`data/du_bao/${t.id}.csv`, { cache: "no-store" });
+  if (!res.ok) throw new Error(t.id);
+  const rows = parseCSV(await res.text()).map(r => ({
+    ten_duong: t.ten, ngay: r.ngay || "", gio: r.gio || "",
+    horizon_min: num(r.horizon_min), thuc_te: num(r.thuc_te), du_bao: num(r.du_bao),
+  })).filter(r => r.ngay);
+  DB.cache.set(t.id, rows);
+  return rows;
+}
+
 function drawDuBao() {
-  const duong = document.getElementById("db-duong").value;
-  const ngay = document.getElementById("db-ngay").value;
-  const tam = Number(document.getElementById("db-tam").value);
-  const rows = DATA.dubao
-    .filter(r => r.ten_duong === duong && r.horizon_min === tam && (!ngay || r.ngay === ngay))
+  const rows = DB.rows
+    .filter(r => r.horizon_min === DB.tam && (!DB.ngay || r.ngay === DB.ngay))
     .sort((a, b) => DB_SLOT(a).localeCompare(DB_SLOT(b)));
-  document.getElementById("db-khoang").textContent = rows.length
-    ? `${duong} · tầm ${tam} phút` : "";
+  veTheTuyen(rows);
+  veBangSaiSo();
+  if (chartDuBao) { chartDuBao.destroy(); chartDuBao = null; }
   if (!rows.length) return;
 
   // Nhãn trục x: hiện ngày ở mốc đầu mỗi ngày, còn lại chỉ giờ
@@ -676,42 +902,73 @@ function drawDuBao() {
     truoc = r.ngay;
     return lab;
   });
-  if (chartDuBao) chartDuBao.destroy();
   chartDuBao = new Chart(document.getElementById("chart-du-bao"), {
     type: "line",
     data: {
       labels,
       datasets: [
         { label: "Thực tế", data: rows.map(r => r.thuc_te), borderColor: "#171717", backgroundColor: "#17171714", tension: 0.2, pointRadius: 0, borderWidth: 2, fill: true },
-        { label: "Dự báo", data: rows.map(r => r.du_bao), borderColor: COLORS.red, borderDash: [6, 4], tension: 0.2, pointRadius: 0, borderWidth: 1.8 },
+        { label: `Dự báo (trước ${DB.tam} phút)`, data: rows.map(r => r.du_bao), borderColor: COLORS.red, borderDash: [6, 4], tension: 0.2, pointRadius: 0, borderWidth: 1.8 },
       ],
     },
     options: {
       responsive: true, maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: c => `${c.dataset.label}: ${fmt(c.parsed.y)} (${levelOf(c.parsed.y).name})`,
+          },
+        },
+      },
       scales: {
-        y: { suggestedMin: 0, suggestedMax: 0.8, title: { display: true, text: "Chỉ số tắc (0–1)" } },
+        y: { suggestedMin: 0, suggestedMax: 0.8, title: { display: true, text: "Chỉ số ùn tắc (0–1)" } },
       },
     },
   });
-  veBangSaiSo();
 }
 
-/* MAE: mô hình so với 2 cách đoán đơn giản (tính trên dữ liệu đang có) */
+function veTheTuyen(rows) {
+  const cap = rows.filter(r => r.thuc_te !== null && r.du_bao !== null);
+  const pham_vi = `Dự báo trước ${DB.tam} phút · ${DB.ngay ? DB.ngay.slice(8, 10) + "/" + DB.ngay.slice(5, 7) : "Tất cả các ngày"}`;
+  document.getElementById("db-mae").textContent = cap.length
+    ? fmt(cap.reduce((a, r) => a + Math.abs(r.du_bao - r.thuc_te), 0) / cap.length) : "–";
+  document.getElementById("db-mae-note").textContent = `${pham_vi}`;
+  document.getElementById("db-dung").textContent = cap.length
+    ? pct(cap.filter(r => levelOf(r.du_bao).name === levelOf(r.thuc_te).name).length / cap.length) : "–";
+  const tac = cap.filter(r => r.thuc_te >= 0.6);
+  document.getElementById("db-tac").textContent = tac.length
+    ? pct(tac.filter(r => r.du_bao >= 0.6).length / tac.length) : "–";
+  document.getElementById("db-tac-note").textContent = tac.length
+    ? `Trên ${tac.length.toLocaleString("vi-VN")} thời điểm tắc thực tế (≥ 0,6)`
+    : "Không có thời điểm tắc trong khoảng đang xem";
+}
+
+const DG_MO_HINH = "final_index", DG_GIU_NGUYEN = "giu_nguyen_hien_tai", DG_LICH_SU = "trung_binh_lich_su";
+const DG_CAP = { doan: "Từng đoạn", duong: "Toàn tuyến" };
+
 function veBangSaiSo() {
-  const duong = document.getElementById("db-duong").value;
-  const tams = [...new Set(DATA.dubao.filter(r => r.ten_duong === duong).map(r => r.horizon_min))]
+  if (DATA.danhgia.length) { veBangDanhGia(); return; }
+  const tams = [...new Set(DB.rows.map(r => r.horizon_min))]
     .filter(v => v !== null).sort((a, b) => a - b);
   const hang = tams.map(tam => {
-    const rows = DATA.dubao
-      .filter(r => r.ten_duong === duong && r.horizon_min === tam)
+    const rows = DB.rows
+      .filter(r => r.horizon_min === tam)
       .sort((a, b) => DB_SLOT(a).localeCompare(DB_SLOT(b)));
     if (!rows.length) return null;
-    const buoc = tam / 15;
 
-    // (1) Giữ nguyên giá trị gần nhất: dự báo(t) = thực tế(t − tầm)
-    const persistence = rows.map((r, i) =>
-      i >= buoc ? Math.abs(r.thuc_te - rows[i - buoc].thuc_te) : null);
+    // (1) Giữ nguyên giá trị gần nhất: dự báo(t) = thực tế(t − tầm).
+    // Tra theo giờ, không lùi theo số dòng: ban đêm crawl 30 phút/lần nên các dòng không cách đều 15 phút.
+    const theoMoc = new Map(rows.map(r => [DB_SLOT(r), r.thuc_te]));
+    const lui = r => {
+      const d = new Date(`${r.ngay}T${r.gio}:00`);
+      d.setMinutes(d.getMinutes() - tam);
+      return d.toLocaleString("sv-SE").slice(0, 16); // "YYYY-MM-DD HH:MM", cùng dạng DB_SLOT
+    };
+    const persistence = rows.map(r => {
+      const truoc = theoMoc.get(lui(r));
+      return truoc === undefined || truoc === null || r.thuc_te === null ? null : Math.abs(r.thuc_te - truoc);
+    });
 
     // (2) Trung bình cùng giờ: dự báo(t) = trung bình thực tế cùng giờ các ngày
     const theo_gio = {};
@@ -735,12 +992,43 @@ function veBangSaiSo() {
     };
   }).filter(Boolean);
 
-  let html = "<thead><tr><th>Tầm dự báo</th><th>MAE mô hình</th><th>MAE giữ nguyên giá trị gần nhất</th><th>MAE trung bình cùng giờ</th></tr></thead><tbody>";
+  let html = "<thead><tr><th>Dự báo trước</th><th>MAE mô hình</th><th>MAE giữ nguyên</th><th>MAE TB cùng giờ</th></tr></thead><tbody>";
   for (const r of hang) {
     html += `<tr><td><b>${r.tam} phút</b></td><td>${fmt(r.mo_hinh)}</td><td>${fmt(r.giu_nguyen)}</td><td>${fmt(r.cung_gio)}</td></tr>`;
   }
   document.getElementById("db-sai-so").innerHTML = html + "</tbody>";
 }
+
+function veBangDanhGia() {
+  const tra = (cap, scope, tam, model) =>
+    DATA.danhgia.find(r => r.granularity === cap && r.scope === scope && r.horizon_min === tam && r.model === model) || {};
+  const tams = [...new Set(DATA.danhgia.map(r => r.horizon_min))].filter(v => v !== null).sort((a, b) => a - b);
+  let html = "<thead><tr><th>Cấp</th><th>Khung giờ</th><th>Dự báo trước</th><th>MAE mô hình</th>" +
+    "<th>MAE giữ nguyên</th><th>MAE TB cùng giờ</th><th>Đúng mức độ</th>" +
+    "<th>Phát hiện tắc</th><th>Cảnh báo tắc đúng</th></tr></thead><tbody>";
+  for (const cap of ["duong", "doan"]) {
+    for (const scope of ["cả ngày", "giờ cao điểm"]) {
+      for (const tam of tams) {
+        const m = tra(cap, scope, tam, DG_MO_HINH);
+        if (m.mae === undefined) continue;
+        html += `<tr><td>${DG_CAP[cap]}</td><td>${scope[0].toUpperCase() + scope.slice(1)}</td><td><b>${tam} phút</b></td>` +
+          `<td><b>${fmt(m.mae)}</b></td><td>${fmt(tra(cap, scope, tam, DG_GIU_NGUYEN).mae)}</td>` +
+          `<td>${fmt(tra(cap, scope, tam, DG_LICH_SU).mae)}</td><td>${pct(m.trung_dung_muc)}</td>` +
+          `<td>${pct(m.bat_duoc_ca_tac)}</td><td>${pct(m.bao_tac_la_dung)}</td></tr>`;
+      }
+    }
+  }
+  document.getElementById("db-sai-so").innerHTML = html + "</tbody>";
+  const r0 = DATA.danhgia[0];
+  const bo1012 = r0.eval_start <= "2026-12-10" && r0.eval_end >= "2026-12-10" ? ", không tính 10/12" : "";
+  document.getElementById("db-sai-so-note").innerHTML = "<b>Ghi chú:</b><ul>" +
+    `<li>Đánh giá trên dữ liệu kiểm tra ${dmyVN(r0.eval_start)} – ${dmyVN(r0.eval_end)}${bo1012}; dữ liệu này không dùng để huấn luyện.</li>` +
+    "<li>MAE: sai số tuyệt đối trung bình, càng thấp càng tốt. Mô hình được so với 2 phương pháp cơ sở: giữ nguyên giá trị hiện tại và trung bình cùng khung giờ các ngày trước (TB cùng giờ).</li>" +
+    "<li>Toàn tuyến: trung bình các đoạn cùng tên đường. Từng đoạn: tính riêng từng đoạn đường.</li>" +
+    "<li>Phát hiện tắc: trong các thời điểm tắc thực tế (≥ 0,6), tỉ lệ được mô hình dự báo là tắc. " +
+    "Cảnh báo tắc đúng: trong các lần mô hình dự báo tắc, tỉ lệ thực tế có tắc.</li></ul>";
+}
+function dmyVN(s) { return s ? new Date(s + "T00:00:00").toLocaleDateString("vi-VN") : "–"; }
 
 /* ---------- Khởi động ---------- */
 function renderAll() {
@@ -772,3 +1060,10 @@ async function init() {
 }
 
 init();
+
+for (const bar of document.querySelectorAll(".sticky-bar")) {
+  const moc = bar.previousElementSibling;
+  if (!moc || !moc.classList.contains("sticky-sentinel") || !("IntersectionObserver" in window)) continue;
+  new IntersectionObserver(([e]) => bar.classList.toggle("is-stuck", !e.isIntersecting && e.boundingClientRect.top < 0))
+    .observe(moc);
+}

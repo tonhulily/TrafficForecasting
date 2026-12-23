@@ -1,9 +1,9 @@
 # Dashboard Giao thông Hà Nội — TV4
 
-Dashboard **7 trang** theo `HUONG_DAN_TV4.md` (mục 6 + mục 8/việc 6): Tổng quan · Theo giờ · Top tuyến · Bản đồ · So sánh nguồn · **Hiện tại** (traffic_live) · **Dự báo** (traffic_forecast, hiện dùng dữ liệu mẫu).
+Dashboard **7 trang** theo `HUONG_DAN_TV4.md` (mục 6 + mục 8/việc 6): Tổng quan · Theo khung giờ · Tuyến ùn tắc · Bản đồ cao điểm · So sánh nguồn · **Thời gian thực** (traffic_live) · **Dự báo** (traffic_forecast, hiện dùng dữ liệu mẫu).
 
 Chạy hoàn toàn phía máy bạn (không cần server, không tốn quota BigQuery khi xem).
-Dashboard đã nối **dữ liệu thật từ BigQuery** (nhãn DEMO đã tắt: `data/_meta.json` đặt `demo=false`). Trang 7 "Dự báo" đang dùng **dữ liệu mẫu** chờ TV1.
+Dashboard đã nối **dữ liệu thật từ BigQuery** (nhãn DEMO đã tắt: `data/_meta.json` đặt `demo=false`). Trang 7 "Dự báo" dùng dự báo thật của TV1 khi đã chạy `export_bigquery.py --dubao`; chưa có thì dùng file mẫu `data/du_bao.csv`.
 
 ## Cấu trúc
 
@@ -40,14 +40,15 @@ Chạy lần lượt `sql/01…09`, sau mỗi câu bấm **Save results → CSV 
 | File SQL | Lưu thành | Nội dung |
 |---|---|---|
 | `01_daily.sql` | `data/daily.csv` | Số liệu theo ngày (trang Tổng quan) |
-| `02_heatmap.sql` | `data/heatmap.csv` | Heatmap thứ × giờ (trang Theo giờ) |
-| `03_top_duong.sql` | `data/top_duong.csv` | Xếp hạng đường tắc (trang Top tuyến) |
+| `02_heatmap.sql` | `data/heatmap.csv` | Heatmap thứ × giờ (trang Theo khung giờ) |
+| `03_top_duong.sql` | `data/top_duong.csv` | Xếp hạng đường tắc (trang Tuyến ùn tắc) |
 | `04_ban_do_cao_diem.sql` | `data/ban_do_cao_diem.csv` | ~6.300 tuyến có hình WKT (trang Bản đồ) |
 | `05_so_sanh_nguon.sql` | `data/so_sanh_nguon.csv` | TomTom vs HERE (trang So sánh nguồn) |
-| `06_live.sql` | `data/live.csv` | Mốc 5 phút mới nhất từ `traffic_live` (trang Hiện tại) |
+| `06_live.sql` | `data/live.csv` | Mốc 5 phút mới nhất từ `traffic_live` (trang Thời gian thực) |
 | `07_ti_le_4_muc.sql` | `data/ti_le_4_muc.csv` | Tỉ lệ 4 mức theo ngày (trang Tổng quan) |
 | `08_khop_2_nguon.sql` | `data/khop_2_nguon.csv` | Tương quan từng ô 2 nguồn (mục 6 báo cáo) |
-| `09_du_bao.sql` | `data/du_bao.csv` | Dự báo TV1 — chạy khi có bảng `predictions` (trang 7) |
+| `09_du_bao.sql` | `data/du_bao_ds.csv` + `data/du_bao/<id>.csv` | Dự báo TV1 (trang 7): đợt TV1 nạp gần nhất, bỏ 10/12, mọi tuyến (~750). Chỉ xuất bằng `export_bigquery.py --dubao` (tách mỗi tuyến một file); trang chỉ tải tuyến đang xem |
+| `10_danh_gia.sql` | `data/danh_gia.csv` | Bảng sai số TV1 chấm (`traffic_forecast.evaluation`) — có file này trang 7 tự bỏ nhãn "Dữ liệu mẫu" |
 
 ### Bước 3 — Tắt cờ DEMO
 Xoá `data/_meta.json` (hoặc sửa `"demo": false`) để bỏ nhãn DEMO trên dashboard.
@@ -67,7 +68,7 @@ Lưu ý xuất file tĩnh sau **08:15**, khi `traffic_viz` cập nhật xong.
 ## Cập nhật tự động (không cần xuất tay)
 
 Dùng `export_bigquery.py` — script chạy trên máy bạn, đọc SQL trong `dashboard/sql/` và đè CSV.
-Dashboard (trang 6) tự đọc lại `live.csv` mỗi 5 phút → bản đồ "Hiện tại" theo nhịp của file xuất.
+Dashboard (trang 6) tự đọc lại `live.csv` mỗi 5 phút → bản đồ "Thời gian thực" theo nhịp của file xuất.
 
 **Chuẩn bị một lần:**
 ```bash
@@ -91,31 +92,18 @@ Kết quả in ra `OK daily.csv: N dòng`…; lỗi hoặc 0 dòng thì **giữ 
 15 8 * * *   cd /home/<user>/Project/TrafficForecasting && .venv/bin/python dashboard/export_bigquery.py --static >> dashboard/export.log 2>&1
 ```
 → live.csv tươi mỗi 15 phút, các file tĩnh tươi mỗi sáng sau 08:15. Khi TV1 có bảng
-`traffic_forecast.predictions` thì thêm ` --dubao` vào lệnh tĩnh. Xem nhật ký: `dashboard/export.log`.
+`traffic_forecast.predictions` thì thêm lệnh ` --dubao` (xuất `du_bao_ds.csv`, thư mục `du_bao/` và `danh_gia.csv`; ba thứ này không đưa lên GitHub). Xem nhật ký: `dashboard/export.log`.
 
-**Lưu ý:** script chỉ **đọc** BigQuery (không ghi), mỗi lần chạy quét khoảng 27 MB (câu `06_live.sql`
-mới còn ít hơn, ~18 MB — vẫn trong hạn miễn phí).
+**Lưu ý:** script chỉ **đọc** BigQuery (không ghi), mỗi lần chạy `--live` quét khoảng 19 MB (trong hạn miễn phí).
 Mức tươi cuối cùng phụ thuộc TV3 nạp `traffic_live` vào BigQuery (cập nhật sau mỗi lượt crawl, trễ khoảng 1 phút).
 
-## Chuyển sang Looker Studio (bản chính thức để nộp)
+## Màu sắc
 
-Dashboard HTML này dùng làm **bản mẫu tham khảo** (bố cục, màu sắc, cách tính). Bản nộp nhóm vẫn là link Looker Studio theo mục 6 của hướng dẫn — mỗi trang của HTML tương ứng 1 trang Looker Studio:
-
-| Trang HTML | Nguồn dữ liệu ở Looker Studio |
-|---|---|
-| 1. Tổng quan | bảng `traffic_viz.daily` |
-| 2. Theo giờ | bảng `traffic_viz.heatmap` (sắp `thu` theo `thu_so`) |
-| 3. Top tuyến | bảng `traffic_viz.top_duong` |
-| 4. Bản đồ | bảng `traffic_viz.ban_do_cao_diem` — biểu đồ **Google Maps** với `geom`; nếu không vẽ được đường, dùng bubble map theo điểm giữa (SQL câu (d) mục 4 của hướng dẫn) |
-| 5. So sánh nguồn | **Custom query** = `sql/05_so_sanh_nguon.sql` |
-| 6. Hiện tại | **Custom query** = phần SQL trong `sql/06_live.sql` (đã ghi sẵn bản cho Looker trong phần chú thích, **bỏ `ST_ASTEXT(...)`** để Google Maps vẽ được). Data freshness chọn **15 phút** |
-| 7. Dự báo | **Custom query** = `sql/09_du_bao.sql` (khi TV1 có bảng `predictions`) |
-
-Bộ màu 4 mức dùng chung: thoảng `#1F9D55` · đông `#C9A000` · ùn `#E07A00` · tắc `#C00000`.
+Bộ màu 4 mức dùng chung: thoáng `#1F9D55` · đông `#C9A000` · ùn `#E07A00` · tắc `#C00000`.
 
 ## Ghi chú kỹ thuật
 
 - **Giờ:** mọi số liệu đã theo giờ Việt Nam (SQL export lo phần `AT TIME ZONE 'Asia/Ho_Chi_Minh'`).
-- **Thang màu:** liên tục từ xanh → vàng → cam → đỏ với mốc 0,2 / 0,4 / 0,6 (đúng `level` mục 3 của hướng dẫn).
+- **Thang màu:** heatmap trang 2 dùng thang liên tục xanh → vàng → cam → đỏ; bản đồ, bảng và biểu đồ khác tô theo 4 mức với mốc 0,2 / 0,4 / 0,6 (đúng `level` mục 3 của hướng dẫn).
 - **Bản đồ:** nền OpenStreetMap cần internet; bản thân các thư viện đã lưu sẵn trong repo nên phần còn lại chạy offline.
 - **Dữ liệu demo:** sinh bởi `gen_demo_data.py`, chỉ đúng *định dạng*, không đúng số liệu thật — đừng dùng demo để nộp báo cáo. Trang 7 "Dự báo" tương tự dùng mẫu từ `gen_du_bao_mau.py` cho tới khi TV1 có bảng `predictions`.
