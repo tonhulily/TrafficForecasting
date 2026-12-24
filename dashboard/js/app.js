@@ -290,10 +290,7 @@ function renderTongQuan() {
   document.getElementById("sc-so-tuyen").textContent = Math.round(soTuyen).toLocaleString("vi-VN");
   document.getElementById("sc-so-tuyen-note").textContent = "Trung bình mỗi ngày";
 
-  const labels = rows.map(r => {
-    const d = new Date(r.date + "T00:00:00");
-    return d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
-  });
+  const labels = rows.map(r => ddmm(r.date)); // tự ghép: vi-VN của trình duyệt in "05-11", không thống nhất với dd/mm
   const ctx = document.getElementById("chart-xu-huong");
   if (chartXuHuong) {
     chartXuHuong.data.labels = labels;
@@ -343,7 +340,7 @@ function renderTiLe4Muc() {
     per[r.date][r.level] = r.n;
   }
 
-  const labels = days.map(d => new Date(d + "T00:00:00").toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }));
+  const labels = days.map(ddmm);
   const datasets = MUC_4.map(muc => ({
     label: muc.ten,
     data: days.map(d => {
@@ -374,6 +371,7 @@ function renderTiLe4Muc() {
 }
 
 let drSetup = false;
+const ddmm = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const dmy = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "–";
 function setupDateRange() {
   if (drSetup || !DATA.daily.length) return;
@@ -450,33 +448,71 @@ function renderTheoGio() {
   document.getElementById("hm-legend-tb").hidden = theoTiLe;
   const cell = {};
   for (const r of DATA.heatmap) cell[`${r.thu_so}|${r.gio}`] = theoTiLe ? r.ti_le_un_tac : r.tac_tb;
+  const giaTri = (thu, g) => { const v = cell[`${thu}|${g}`]; return v === undefined ? null : v; };
+  const mau = v => v === null ? "#f1f5f9" : theoTiLe ? shareColor(v) : scaleColor(v);
+  const toi = v => v !== null && (theoTiLe ? v / HM_MAX > 0.55 : (v > 0.5 || v < 0.12));
+  const chu = v => v === null ? "–" : theoTiLe ? Math.round(v * 100) + "%" : v.toFixed(2).replace(".", ",");
+
+  // Ô không ghi số; di chuột vào ô sẽ hiện ô đó phóng to cùng 8 ô xung quanh
   const t = document.getElementById("heatmap");
   let html = "<thead><tr><th>Thứ</th>";
-  for (let g = 0; g < 24; g++) html += `<th>${g}</th>`;
+  for (let g = 0; g < 24; g++) html += `<th>${g}h</th>`;
   html += "</tr></thead><tbody>";
-  for (const thu of THU_ORDER) {
+  THU_ORDER.forEach((thu, i) => {
     html += `<tr><th>${THU_SO_LABEL[thu]}</th>`;
     for (let g = 0; g < 24; g++) {
-      const v = cell[`${thu}|${g}`];
-      const v0 = v === undefined ? null : v;
       const peak = (g === 7 || g === 8 || g === 17 || g === 18) ? ' data-peaked="1"' : "";
-      let col, txt, dark, tip;
-      if (v0 === null) {
-        col = "#f1f5f9"; txt = "–"; dark = false; tip = "Không có dữ liệu";
-      } else if (theoTiLe) {
-        col = shareColor(v0); txt = Math.round(v0 * 100); dark = v0 / HM_MAX > 0.55;
-        tip = `${pct(v0)} đoạn đường ùn tắc`;
-      } else {
-        col = scaleColor(v0); txt = v0.toFixed(2).replace(".", ","); dark = v0 > 0.5 || v0 < 0.12;
-        tip = `Chỉ số ùn tắc trung bình: ${fmt(v0)}`;
-      }
-      html += `<td${peak} style="background:${col};${dark ? "color:#fff" : ""}" title="${THU_SO_LABEL[thu]} ${g}h: ${tip}">${txt}</td>`;
+      html += `<td${peak} data-i="${i}" data-g="${g}" style="background:${mau(giaTri(thu, g))}"></td>`;
     }
     html += "</tr>";
+  });
+  t.innerHTML = html + "</tbody>";
+
+  let zoom = document.getElementById("hm-zoom");
+  if (!zoom) {
+    zoom = document.createElement("div");
+    zoom.id = "hm-zoom";
+    zoom.hidden = true;
+    document.body.appendChild(zoom);
   }
-  html += "</tbody>";
-  t.innerHTML = html;
+  const an = () => { zoom.hidden = true; t.querySelector("td.hm-on")?.classList.remove("hm-on"); };
+  const hien = td => {
+    t.querySelector("td.hm-on")?.classList.remove("hm-on");
+    td.classList.add("hm-on");
+    const i = +td.dataset.i, g = +td.dataset.g;
+    const v = giaTri(THU_ORDER[i], g);
+    const moTa = v === null ? "Không có dữ liệu"
+      : theoTiLe ? `<b>${pct(v)}</b> đoạn đường ùn tắc` : `Chỉ số ùn tắc trung bình <b>${fmt(v)}</b>`;
+    // Ô ở mép bảng: chỉ hiện các hàng/cột có thật (2×2 hoặc 2×3), không chèn ô trống
+    const cot = [-1, 0, 1].filter(dg => g + dg >= 0 && g + dg <= 23);
+    const hang = [-1, 0, 1].filter(di => THU_ORDER[i + di] !== undefined);
+    let luoi = "<table><tr><th></th>" + cot.map(dg => `<th>${g + dg}h</th>`).join("") + "</tr>";
+    for (const di of hang) {
+      const thu = THU_ORDER[i + di];
+      luoi += `<tr><th>${THU_SO_LABEL[thu]}</th>`;
+      for (const dg of cot) {
+        const gg = g + dg;
+        const x = giaTri(thu, gg);
+        luoi += `<td class="${di === 0 && dg === 0 ? "tam" : ""}" style="background:${mau(x)};${toi(x) ? "color:#fff" : ""}">${chu(x)}</td>`;
+      }
+      luoi += "</tr>";
+    }
+    zoom.innerHTML = `<div class="hm-zoom-tieu-de">${THU_FULL[THU_ORDER[i]]} · ${g}:00–${g + 1}:00</div>` +
+      `<div class="hm-zoom-mo-ta">${moTa}</div>${luoi}</table>`;
+    zoom.hidden = false;
+    // Đặt popup bên phải ô; sát mép màn hình thì lật sang trái / lên trên
+    const o = td.getBoundingClientRect(), p = zoom.getBoundingClientRect();
+    let x = o.right + 10, y = o.top + o.height / 2 - p.height / 2;
+    if (x + p.width > window.innerWidth - 8) x = o.left - p.width - 10;
+    y = Math.max(8, Math.min(y, window.innerHeight - p.height - 8));
+    zoom.style.left = x + "px";
+    zoom.style.top = y + "px";
+  };
+  t.onmouseover = e => { const td = e.target.closest("td"); if (td) hien(td); };
+  t.onmouseleave = an;
+  window.addEventListener("scroll", an, { passive: true });
 }
+const THU_FULL = { 1: "Chủ nhật", 2: "Thứ Hai", 3: "Thứ Ba", 4: "Thứ Tư", 5: "Thứ Năm", 6: "Thứ Sáu", 7: "Thứ Bảy" };
 
 /* ============================================================
    TRANG 3 — TOP TUYẾN
@@ -619,14 +655,22 @@ function renderNguon() {
     data: {
       labels,
       datasets: [
-        { label: "TomTom", data: rows.map(r => r.tomtom), borderColor: "#171717", tension: 0.3, pointRadius: 2, borderWidth: 2 },
-        { label: "HERE (đã hiệu chỉnh)", data: rows.map(r => r.here_hieu_chinh), borderColor: COLORS.orange, tension: 0.3, pointRadius: 2, borderWidth: 2 },
-        { label: "Hợp nhất", data: rows.map(r => r.hop_nhat), borderColor: COLORS.green, borderDash: [6, 4], tension: 0.3, pointRadius: 2, borderWidth: 1.5 },
+        // Hợp nhất là số liệu chính → nét liền, đậm, vẽ trên cùng; hai nguồn gốc nét đứt, mảnh
+        { label: "Hợp nhất", data: rows.map(r => r.hop_nhat), borderColor: "#2563EB", backgroundColor: "#2563EB",
+          tension: 0.3, pointRadius: 2.5, borderWidth: 3, order: 0 },
+        { label: "TomTom", data: rows.map(r => r.tomtom), borderColor: "#0D9488", backgroundColor: "#0D9488",
+          borderDash: [6, 4], tension: 0.3, pointRadius: 0, borderWidth: 1.8, order: 1 },
+        { label: "HERE (đã hiệu chỉnh)", data: rows.map(r => r.here_hieu_chinh), borderColor: "#D97706", backgroundColor: "#D97706",
+          borderDash: [2, 3], tension: 0.3, pointRadius: 0, borderWidth: 1.8, order: 2 },
       ],
     },
     options: {
       responsive: true, maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { labels: { boxWidth: 34, boxHeight: 0 } }, // ô chú thích dạng đoạn thẳng, giữ nét đứt
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.y)}` } },
+      },
       scales: { y: { suggestedMin: 0, suggestedMax: 0.7, title: { display: true, text: "Chỉ số ùn tắc (0–1)" } } },
     },
   });
@@ -857,6 +901,11 @@ async function chonTuyen(t) {
     document.getElementById("db-mota").textContent = "Không tải được dữ liệu của tuyến này. Vui lòng mở dashboard qua http://localhost.";
   }
   if (DB.ten !== t.ten) return; // người dùng đã chọn tuyến khác trong lúc đang tải
+  // Bỏ ngày chỉ có vài mốc lẻ (vd 16/12 00:00–00:30: dự báo tràn qua nửa đêm của ngày cuối)
+  const demNgay = {};
+  for (const r of DB.rows) demNgay[r.ngay] = (demNgay[r.ngay] || 0) + 1;
+  const nhieuNhat = Math.max(0, ...Object.values(demNgay));
+  DB.rows = DB.rows.filter(r => demNgay[r.ngay] >= nhieuNhat * 0.2);
 
   const tams = [...new Set(DB.rows.map(r => r.horizon_min))].filter(v => v !== null).sort((a, b) => a - b);
   if (!tams.includes(DB.tam)) DB.tam = tams[0] ?? null;
@@ -894,18 +943,43 @@ function drawDuBao() {
   if (chartDuBao) { chartDuBao.destroy(); chartDuBao = null; }
   if (!rows.length) return;
 
-  // Nhãn trục x: hiện ngày ở mốc đầu mỗi ngày, còn lại chỉ giờ
-  let truoc = "";
-  const labels = rows.map(r => {
-    const lab = r.ngay === truoc ? r.gio
-      : r.ngay.slice(8) + "/" + r.ngay.slice(5, 7) + " " + r.gio;
-    truoc = r.ngay;
-    return lab;
-  });
+  // Trục ngang giữ dạng cũ (các mốc nối liền nhau), nhưng làm rõ ranh giới ngày:
+  // mốc đầu mỗi ngày luôn có nhãn ngày in đậm + vạch dọc đậm; các mốc khác chỉ hiện giờ chẵn.
+  const dauNgay = new Set(rows.map((r, i) => (i === 0 || r.ngay !== rows[i - 1].ngay ? i : -1)).filter(i => i >= 0));
+  const motNgay = !!DB.ngay;
+  // Chọn khoảng cách nhãn theo độ rộng thật của biểu đồ để nhãn không đè nhau
+  const rong = Math.max(300, document.getElementById("chart-du-bao").parentElement.clientWidth - 70);
+  const pxMoc = rong / rows.length;                         // số pixel cho mỗi mốc 15 phút
+  const buocGio = [1, 2, 3, 4, 6, 12].find(b => b * 4 * pxMoc >= 48) || 12;
+  const cachToiThieu = Math.ceil(62 / pxMoc);               // khoảng trống quanh nhãn ngày
+  const ganDauNgay = i => [...dauNgay].some(d => i !== d && Math.abs(i - d) < cachToiThieu);
+  const nhanNgay = r => {
+    const d = new Date(r.ngay + "T00:00:00");
+    return `${THU_VN[d.getDay()]} ${r.ngay.slice(8, 10)}/${r.ngay.slice(5, 7)}`;
+  };
+  const coNhan = i => {
+    if (dauNgay.has(i) && !motNgay) return "ngay";
+    const [h, m] = rows[i].gio.split(":").map(Number);
+    const lech = r => { const [a, b] = r.gio.split(":").map(Number); return a * 60 + b; };
+    // giờ chẵn; nếu mốc đúng giờ bị thiếu (đêm crawl 30 phút) thì lấy mốc đầu tiên sau giờ chẵn
+    const dung = m === 0 || (i > 0 && rows[i - 1].ngay === rows[i].ngay && lech(rows[i - 1]) < h * 60);
+    return dung && h % buocGio === 0 && (motNgay || !ganDauNgay(i)) ? "gio" : "";
+  };
+  const loai = rows.map((_, i) => coNhan(i));
+
+  // Ghi chú khung giờ: trục chia đều theo mốc dữ liệu, không theo đồng hồ, nên nói rõ mỗi ngày từ mấy giờ đến mấy giờ
+  const phut = r => +r.gio.slice(0, 2) * 60 + +r.gio.slice(3, 5);
+  const tu = rows.reduce((a, r) => (phut(r) < phut(a) ? r : a)).gio;
+  const den = rows.reduce((a, r) => (phut(r) > phut(a) ? r : a)).gio;
+  const thua = rows.some((r, i) => i > 0 && r.ngay === rows[i - 1].ngay && phut(r) - phut(rows[i - 1]) > 15);
+  document.getElementById("db-khung-note").textContent =
+    `Mỗi ngày hiển thị từ ${tu} đến ${den} (khung giờ có dự báo). Các mốc ${thua ? "ban ngày cách nhau 15 phút, ban đêm 30 phút" : "cách nhau 15 phút"} ` +
+    "và được xếp đều nhau trên trục, nên mốc 12h không nằm chính giữa ngày.";
+
   chartDuBao = new Chart(document.getElementById("chart-du-bao"), {
     type: "line",
     data: {
-      labels,
+      labels: rows.map(r => r.gio),
       datasets: [
         { label: "Thực tế", data: rows.map(r => r.thuc_te), borderColor: "#171717", backgroundColor: "#17171714", tension: 0.2, pointRadius: 0, borderWidth: 2, fill: true },
         { label: `Dự báo (trước ${DB.tam} phút)`, data: rows.map(r => r.du_bao), borderColor: COLORS.red, borderDash: [6, 4], tension: 0.2, pointRadius: 0, borderWidth: 1.8 },
@@ -917,11 +991,25 @@ function drawDuBao() {
       plugins: {
         tooltip: {
           callbacks: {
+            title: items => `${nhanNgay(rows[items[0].dataIndex])} · ${rows[items[0].dataIndex].gio}`,
             label: c => `${c.dataset.label}: ${fmt(c.parsed.y)} (${levelOf(c.parsed.y).name})`,
           },
         },
       },
       scales: {
+        x: {
+          ticks: {
+            autoSkip: false, maxRotation: 0,
+            // Chart.js bỏ các mốc có nhãn null nên chỉ số mốc bị lệch: tra theo tick.value (= chỉ số dòng)
+            callback: v => loai[v] === "ngay" ? nhanNgay(rows[v]) : loai[v] === "gio" ? `${+rows[v].gio.slice(0, 2)}h` : null,
+            font: c => (c.tick && loai[c.tick.value] === "ngay" ? { weight: "bold", size: 12 } : { size: 11 }),
+            color: c => (c.tick && loai[c.tick.value] === "ngay" ? "#0f172a" : "#64748b"),
+          },
+          grid: {
+            color: c => (c.tick && loai[c.tick.value] === "ngay" ? "rgba(15,23,42,.5)" : "rgba(0,0,0,.05)"),
+            lineWidth: c => (c.tick && loai[c.tick.value] === "ngay" ? 1.5 : 1),
+          },
+        },
         y: { suggestedMin: 0, suggestedMax: 0.8, title: { display: true, text: "Chỉ số ùn tắc (0–1)" } },
       },
     },
@@ -1003,9 +1091,17 @@ function veBangDanhGia() {
   const tra = (cap, scope, tam, model) =>
     DATA.danhgia.find(r => r.granularity === cap && r.scope === scope && r.horizon_min === tam && r.model === model) || {};
   const tams = [...new Set(DATA.danhgia.map(r => r.horizon_min))].filter(v => v !== null).sort((a, b) => a - b);
-  let html = "<thead><tr><th>Cấp</th><th>Khung giờ</th><th>Dự báo trước</th><th>MAE mô hình</th>" +
-    "<th>MAE giữ nguyên</th><th>MAE TB cùng giờ</th><th>Đúng mức độ</th>" +
-    "<th>Phát hiện tắc</th><th>Cảnh báo tắc đúng</th></tr></thead><tbody>";
+  const th = (ten, giai) => `<th class="co-giai" title="${giai}">${ten}</th>`;
+  let html = "<thead><tr>" +
+    th("Cấp", "Toàn tuyến: trung bình các đoạn cùng tên đường. Từng đoạn: tính riêng từng đoạn.") +
+    "<th>Khung giờ</th><th>Dự báo trước</th>" +
+    th("MAE mô hình", "Sai số tuyệt đối trung bình của mô hình. Càng thấp càng tốt.") +
+    th("MAE giữ nguyên", "Phương pháp so sánh: coi giá trị tương lai bằng giá trị hiện tại.") +
+    th("MAE TB cùng giờ", "Phương pháp so sánh: lấy trung bình cùng khung giờ các ngày trước.") +
+    th("Đúng mức độ", "Tỉ lệ dự báo đúng 1 trong 4 mức: Thoáng, Đông, Ùn, Tắc.") +
+    th("Phát hiện tắc", "Trong các thời điểm thực tế tắc (≥ 0,6), tỉ lệ mô hình dự báo là tắc.") +
+    th("Cảnh báo tắc đúng", "Trong các lần mô hình dự báo tắc, tỉ lệ thực tế có tắc.") +
+    "</tr></thead><tbody>";
   for (const cap of ["duong", "doan"]) {
     for (const scope of ["cả ngày", "giờ cao điểm"]) {
       for (const tam of tams) {
@@ -1022,11 +1118,8 @@ function veBangDanhGia() {
   const r0 = DATA.danhgia[0];
   const bo1012 = r0.eval_start <= "2026-12-10" && r0.eval_end >= "2026-12-10" ? ", không tính 10/12" : "";
   document.getElementById("db-sai-so-note").innerHTML = "<b>Ghi chú:</b><ul>" +
-    `<li>Đánh giá trên dữ liệu kiểm tra ${dmyVN(r0.eval_start)} – ${dmyVN(r0.eval_end)}${bo1012}; dữ liệu này không dùng để huấn luyện.</li>` +
-    "<li>MAE: sai số tuyệt đối trung bình, càng thấp càng tốt. Mô hình được so với 2 phương pháp cơ sở: giữ nguyên giá trị hiện tại và trung bình cùng khung giờ các ngày trước (TB cùng giờ).</li>" +
-    "<li>Toàn tuyến: trung bình các đoạn cùng tên đường. Từng đoạn: tính riêng từng đoạn đường.</li>" +
-    "<li>Phát hiện tắc: trong các thời điểm tắc thực tế (≥ 0,6), tỉ lệ được mô hình dự báo là tắc. " +
-    "Cảnh báo tắc đúng: trong các lần mô hình dự báo tắc, tỉ lệ thực tế có tắc.</li></ul>";
+    `<li>Đánh giá trên dữ liệu ${dmyVN(r0.eval_start)} – ${dmyVN(r0.eval_end)}${bo1012}, không dùng để huấn luyện mô hình.</li>` +
+    "<li>MAE càng thấp càng tốt. Di chuột vào tiêu đề cột để xem giải thích.</li></ul>";
 }
 function dmyVN(s) { return s ? new Date(s + "T00:00:00").toLocaleDateString("vi-VN") : "–"; }
 

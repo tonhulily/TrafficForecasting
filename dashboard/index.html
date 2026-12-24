@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Giao thông Hà Nội — Giám sát và dự báo ùn tắc</title>
-<link rel="stylesheet" href="css/vendor_leaflet.css?v=15">
-<link rel="stylesheet" href="css/style.css?v=15">
+<link rel="stylesheet" href="css/vendor_leaflet.css?v=21">
+<link rel="stylesheet" href="css/style.css?v=21">
 </head>
 <body>
 
@@ -90,9 +90,8 @@
       <div class="note">
         <b>Ghi chú:</b>
         <ul>
-          <li>Giờ cao điểm: 06:30–09:30 và 16:30–19:30.</li>
-          <li>Các điểm giảm thấp rơi vào thứ Bảy và Chủ nhật.</li>
-          <li>Không hiển thị ngày 04/11 (ngày đầu thu thập), 07/11 và 09/11 (thiếu dữ liệu một số khung giờ).</li>
+          <li>Giờ cao điểm: 06:30–09:30 và 16:30–19:30. Các điểm thấp là thứ Bảy, Chủ nhật.</li>
+          <li>Không hiển thị 04/11, 07/11, 09/11 do thiếu dữ liệu.</li>
         </ul>
       </div>
     </div>
@@ -101,11 +100,7 @@
       <h2>Phân bố mức độ ùn tắc theo ngày</h2>
       <div class="chart-box tall"><canvas id="chart-ti-le-4-muc"></canvas></div>
       <div class="note">
-        <b>Ghi chú:</b>
-        <ul>
-          <li>Tỉ lệ % số bản ghi 15 phút ở từng mức trong ngày.</li>
-          <li>Thoáng &lt; 0,2 · Đông 0,2–0,4 · Ùn 0,4–0,6 · Tắc ≥ 0,6.</li>
-        </ul>
+        <b>Ghi chú:</b> Mỗi cột là một ngày, cho biết bao nhiêu % thời gian các đoạn đường ở từng mức (tính cả ngày lẫn đêm).
       </div>
     </div>
   </section>
@@ -114,7 +109,7 @@
   <section id="page-theogio" class="page">
     <header class="page-head">
       <h1>Ùn tắc theo khung giờ</h1>
-      <p>Tỉ lệ đoạn đường ùn tắc theo thứ trong tuần và giờ trong ngày</p>
+      <p>Tỉ lệ đoạn đường ùn tắc theo thứ trong tuần và giờ trong ngày · Trung bình các tuần từ 05/11/2026</p>
     </header>
 
     <div class="panel">
@@ -134,9 +129,8 @@
       <div class="note">
         <b>Ghi chú:</b>
         <ul>
-          <li>Giá trị mỗi ô: % đoạn đường ở mức Ùn hoặc Tắc (chỉ số ≥ 0,4), trung bình các tuần. Ví dụ: 39 nghĩa là cứ 100 đoạn đường có 39 đoạn đang ùn tắc.</li>
-          <li>Cột viền đậm: khung giờ cao điểm 7–8h và 17–18h.</li>
-          <li>Không tính ngày 10/12 do dữ liệu buổi sáng từ TomTom bị lỗi.</li>
+          <li>Màu càng đậm, càng nhiều đoạn đường ùn hoặc tắc (chỉ số ≥ 0,4). Di chuột vào ô để xem số liệu.</li>
+          <li>Ô viền đậm: giờ cao điểm. Không tính ngày 10/12 do lỗi dữ liệu.</li>
         </ul>
       </div>
     </div>
@@ -154,10 +148,7 @@
       <div class="chart-box tall"><canvas id="chart-top"></canvas></div>
       <div class="note">
         <b>Ghi chú:</b>
-        <ul>
-          <li>Tần suất tắc: % thời gian giờ cao điểm (06:30–09:30, 16:30–19:30) tuyến ở mức Tắc (chỉ số ≥ 0,6).</li>
-          <li>Bảng xếp hạng dùng tần suất tắc vì chỉ số trung bình của cả tuyến thường bị kéo thấp bởi các đoạn thông thoáng.</li>
-        </ul>
+        Tần suất tắc: % thời gian trong giờ cao điểm tuyến ở mức Tắc (chỉ số ≥ 0,6).
       </div>
     </div>
     <div class="panel">
@@ -166,7 +157,7 @@
         <table id="top-table" class="data-table"></table>
       </div>
       <div class="note">
-        <b>Ghi chú:</b> Chỉ gồm các tuyến có trên 500 bản ghi 15 phút trong giờ cao điểm.
+        <b>Ghi chú:</b> Chỉ gồm các tuyến có đủ dữ liệu giờ cao điểm.
       </div>
     </div>
   </section>
@@ -194,11 +185,7 @@
       </div>
       <div class="note">
         <b>Ghi chú:</b>
-        <ul>
-          <li>Màu đoạn đường thể hiện chỉ số ùn tắc trung bình trong khung giờ đã chọn. Bấm vào đoạn đường để xem chi tiết.</li>
-          <li>Bản đồ hiển thị khoảng 6.300 đoạn có dữ liệu TomTom/HERE, chủ yếu là trục chính và đường cấp 1–3.</li>
-          <li>Đoạn không có màu là chưa có dữ liệu, không phải đường thông thoáng.</li>
-        </ul>
+        Bấm vào đoạn đường để xem chi tiết. Đường không tô màu là chưa có dữ liệu.
       </div>
     </div>
   </section>
@@ -215,11 +202,7 @@
       <div class="chart-box tall"><canvas id="chart-nguon"></canvas></div>
       <div class="note">
         <b>Ghi chú:</b>
-        <ul>
-          <li>Chỉ tính các thời điểm có dữ liệu đồng thời từ cả hai nguồn.</li>
-          <li>Số liệu HERE đã được hiệu chỉnh về cùng thang đo với TomTom.</li>
-          <li>Hợp nhất: kết quả kết hợp hai nguồn, được dùng cho các trang còn lại.</li>
-        </ul>
+        Hợp nhất là số liệu kết hợp hai nguồn, được dùng cho các trang còn lại. HERE đã được hiệu chỉnh về cùng thang đo với TomTom.
       </div>
     </div>
     <div class="panel" id="khop-panel" hidden>
@@ -229,10 +212,7 @@
       </div>
       <div class="note">
         <b>Ghi chú:</b>
-        <ul>
-          <li>So sánh trên từng bản ghi 5 phút, nên phản ánh sát hơn biểu đồ trung bình theo giờ ở trên.</li>
-          <li>Hệ số tương quan càng gần 1 và chênh lệch càng nhỏ thì hai nguồn càng khớp.</li>
-        </ul>
+        Hệ số tương quan càng gần 1, chênh lệch càng nhỏ thì hai nguồn càng khớp.
       </div>
     </div>
   </section>
@@ -267,7 +247,7 @@
         <span class="lg"><i style="background:#C00000"></i> Tắc ≥ 0,6</span>
       </div>
       <div class="note">
-        <b>Ghi chú:</b> Mỗi đoạn hiển thị bản ghi 5 phút mới nhất. Bấm vào đoạn đường để xem chi tiết.
+        <b>Ghi chú:</b> Bấm vào đoạn đường để xem chi tiết.
       </div>
     </div>
   </section>
@@ -329,9 +309,9 @@
         <div class="note">
           <b>Ghi chú:</b>
           <ul>
-            <li>Trục ngang là thời điểm được dự báo. Ví dụ: với tầm 30 phút, giá trị lúc 08:00 là dự báo được đưa ra lúc 07:30.</li>
-            <li>Đây là dự báo hồi cứu trên dữ liệu lịch sử. Giá trị thực tế chỉ gồm các bản ghi đo trực tiếp, không nội suy.</li>
-            <li>Không tính ngày 10/12 do dữ liệu buổi sáng từ TomTom bị lỗi.</li>
+            <li>Dự báo hồi cứu trên dữ liệu lịch sử. Vạch dọc đậm: bắt đầu một ngày mới.</li>
+            <li id="db-khung-note"></li>
+            <li>Không có ngày 10/12 do lỗi dữ liệu.</li>
           </ul>
         </div>
       </div>
@@ -343,11 +323,7 @@
       </div>
       <div class="note" id="db-sai-so-note">
         <b>Ghi chú:</b>
-        <ul>
-          <li>MAE: sai số tuyệt đối trung bình, càng thấp càng tốt.</li>
-          <li>Mô hình được so với 2 phương pháp cơ sở: giữ nguyên giá trị gần nhất và trung bình cùng khung giờ.</li>
-          <li>Số liệu đang tính trên dữ liệu mẫu.</li>
-        </ul>
+        MAE càng thấp càng tốt. Số liệu đang tính trên dữ liệu mẫu.
       </div>
     </div>
   </section>
@@ -364,8 +340,8 @@
   </div>
 </div>
 
-<script src="js/vendor/chart.umd.js?v=15"></script>
-<script src="js/vendor/leaflet.js?v=15"></script>
-<script src="js/app.js?v=15"></script>
+<script src="js/vendor/chart.umd.js?v=21"></script>
+<script src="js/vendor/leaflet.js?v=21"></script>
+<script src="js/app.js?v=21"></script>
 </body>
 </html>
