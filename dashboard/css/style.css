@@ -171,18 +171,17 @@ code { background: #f5f5f5; padding: 1px 5px; border-radius: 4px; font-size: 12.
   position: fixed; z-index: 60; pointer-events: none;
   background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
   box-shadow: 0 10px 28px rgba(15,23,42,.18);
-  padding: 12px 14px;
+  padding: 8px 12px;
 }
 #hm-zoom[hidden] { display: none; }
-.hm-zoom-tieu-de { font-weight: 700; font-size: 13.5px; color: #0f172a; }
-.hm-zoom-mo-ta { font-size: 12.5px; color: #475569; margin: 2px 0 10px; }
-#hm-zoom table { border-collapse: separate; border-spacing: 3px; }
-#hm-zoom th { font-size: 11.5px; font-weight: 600; color: #64748b; padding: 0 4px; }
-#hm-zoom td {
-  width: 58px; height: 44px; border-radius: 6px;
-  text-align: center; font-size: 14px; font-weight: 600; color: #1a1a1a;
+.hm-zoom-tieu-de { font-weight: 700; font-size: 12.5px; color: #0f172a; text-align: center; }
+.hm-zoom-o {
+  width: 76px; height: 50px; margin: 6px auto 4px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px; font-weight: 700; color: #1a1a1a;
+  box-shadow: inset 0 0 0 1.5px rgba(15,23,42,.8);
 }
-#hm-zoom td.tam { outline: 2.5px solid #0f172a; outline-offset: -2.5px; font-size: 16px; }
+.hm-zoom-mo-ta { font-size: 11.5px; color: #475569; text-align: center; }
 
 .legend-bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12.5px; }
 .legend-bar .scale {

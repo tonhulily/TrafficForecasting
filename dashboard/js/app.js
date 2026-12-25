@@ -451,9 +451,8 @@ function renderTheoGio() {
   const giaTri = (thu, g) => { const v = cell[`${thu}|${g}`]; return v === undefined ? null : v; };
   const mau = v => v === null ? "#f1f5f9" : theoTiLe ? shareColor(v) : scaleColor(v);
   const toi = v => v !== null && (theoTiLe ? v / HM_MAX > 0.55 : (v > 0.5 || v < 0.12));
-  const chu = v => v === null ? "–" : theoTiLe ? Math.round(v * 100) + "%" : v.toFixed(2).replace(".", ",");
 
-  // Ô không ghi số; di chuột vào ô sẽ hiện ô đó phóng to cùng 8 ô xung quanh
+  // Ô không ghi số; di chuột vào ô sẽ hiện ô đó phóng to kèm số liệu
   const t = document.getElementById("heatmap");
   let html = "<thead><tr><th>Thứ</th>";
   for (let g = 0; g < 24; g++) html += `<th>${g}h</th>`;
@@ -481,24 +480,12 @@ function renderTheoGio() {
     td.classList.add("hm-on");
     const i = +td.dataset.i, g = +td.dataset.g;
     const v = giaTri(THU_ORDER[i], g);
-    const moTa = v === null ? "Không có dữ liệu"
-      : theoTiLe ? `<b>${pct(v)}</b> đoạn đường ùn tắc` : `Chỉ số ùn tắc trung bình <b>${fmt(v)}</b>`;
-    // Ô ở mép bảng: chỉ hiện các hàng/cột có thật (2×2 hoặc 2×3), không chèn ô trống
-    const cot = [-1, 0, 1].filter(dg => g + dg >= 0 && g + dg <= 23);
-    const hang = [-1, 0, 1].filter(di => THU_ORDER[i + di] !== undefined);
-    let luoi = "<table><tr><th></th>" + cot.map(dg => `<th>${g + dg}h</th>`).join("") + "</tr>";
-    for (const di of hang) {
-      const thu = THU_ORDER[i + di];
-      luoi += `<tr><th>${THU_SO_LABEL[thu]}</th>`;
-      for (const dg of cot) {
-        const gg = g + dg;
-        const x = giaTri(thu, gg);
-        luoi += `<td class="${di === 0 && dg === 0 ? "tam" : ""}" style="background:${mau(x)};${toi(x) ? "color:#fff" : ""}">${chu(x)}</td>`;
-      }
-      luoi += "</tr>";
-    }
+    // Chỉ phóng to đúng ô đang trỏ, ghi số của ô đó
+    const so = v === null ? "–" : theoTiLe ? pct(v) : fmt(v);
+    const moTa = v === null ? "Không có dữ liệu" : theoTiLe ? "đoạn đường ùn tắc" : "chỉ số ùn tắc trung bình";
     zoom.innerHTML = `<div class="hm-zoom-tieu-de">${THU_FULL[THU_ORDER[i]]} · ${g}:00–${g + 1}:00</div>` +
-      `<div class="hm-zoom-mo-ta">${moTa}</div>${luoi}</table>`;
+      `<div class="hm-zoom-o" style="background:${mau(v)};${toi(v) ? "color:#fff" : ""}">${so}</div>` +
+      `<div class="hm-zoom-mo-ta">${moTa}</div>`;
     zoom.hidden = false;
     // Đặt popup bên phải ô; sát mép màn hình thì lật sang trái / lên trên
     const o = td.getBoundingClientRect(), p = zoom.getBoundingClientRect();
