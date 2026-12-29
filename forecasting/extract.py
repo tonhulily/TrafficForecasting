@@ -3,6 +3,7 @@
 import hashlib
 import json
 import shutil
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -13,26 +14,26 @@ from .config import (
     BAD,
     BEGIN,
     COLUMNS,
+    DAY,
     END,
-    EXCLUSION_REASON,
-    INCIDENT,
-    KEY,
+    EXPECTED,
     LABELS,
     LOCATION,
     MAX_BYTES,
-    ORIGINAL,
-    QUALITY,
+    OBS_SHA,
+    REF_FOLDER,
     TABLE,
     TEST,
+    TRAIN_CACHES,
     TZ,
+    VALID,
     dates,
     parser,
     require,
     session,
 )
 from .features import split_file
-from .models import classes
-from .storage import checksum, login, write_json
+from .storage import checksum, login, transfer, write_json
 
 
 def read_gold(run, client, first, last, tag, budget):
@@ -65,24 +66,19 @@ def read_gold(run, client, first, last, tag, budget):
     stamp = cache_key(meta)
     side = run.data / (tag + "_" + stamp + ".json")
     local = run.cache / (tag + ".parquet")
-    if not run.force_read:
-        # Bản Final trước chỉ bỏ hai ngày tháng 11. Khi khớp bảng, có thể lọc thêm ở bước split_file.
-        legacy = {**meta, "exclude": ["2026-11-07", "2026-11-09"]}
-        for spec in [meta, legacy]:
-            candidate = run.data / (tag + "_" + cache_key(spec) + ".json")
-            if not candidate.is_file():
-                continue
-            cache = json.loads(candidate.read_text())
-            saved = run.data / cache["file"]
-            if saved.is_file() and cache["meta"] == spec and saved.stat().st_size == cache["size"]:
-                shutil.copyfile(saved, local)
-                if checksum(local) == cache["sha256"]:
-                    print(
-                        tag,
-                        "· dùng lại bản đã xác minh. Loại ngày sự cố khi tách dữ liệu.",
-                        saved.name,
-                    )
-                    return local, {**cache, "cached": True, "read_bytes": 0}
+    if not run.force_read and side.is_file():
+        cache = json.loads(side.read_text())
+        saved = run.data / cache["file"]
+        if (
+            saved.parent == run.data
+            and saved.is_file()
+            and cache["meta"] == meta
+            and saved.stat().st_size == cache["size"]
+        ):
+            shutil.copyfile(saved, local)
+            if checksum(local) == cache["sha256"]:
+                print(tag, "· dùng lại bản đã xác minh", saved.name)
+                return local, {**cache, "cached": True, "read_bytes": 0}
     sql = (
         "SELECT " + ",".join("`" + c + "`" for c in cols) + " FROM `" + TABLE + "` "
         "WHERE `date` BETWEEN @first AND @last AND `date` NOT IN (DATE '2026-11-07',DATE '2026-11-09',DATE '2026-12-10') "
@@ -217,129 +213,74 @@ def clean_audit(path):
     return rates(u), rates(u.groupby("date", as_index=False).sum(numeric_only=True))
 
 
-def audit_changes(run):
-    diffs = []
-    if not run.old.is_file():
-        print("Thiếu Parquet cũ. Vẫn train được, bỏ qua đối chiếu nhãn giữa hai bản.")
-        return pd.DataFrame()
-    here = run.cache / "previous"
-    try:
-        old_copy = run.cache / "pre_fix.parquet"
-        shutil.copyfile(run.old, old_copy)
-        actual = checksum(old_copy)
-        if actual != ORIGINAL:
-            print("Bản sao cũ không trùng tệp của v2. Không dùng để chấm song song.")
-            return pd.DataFrame()
-        split_file(old_copy, here, TEST, END)
-        old_copy.unlink()
-        for d in dates(TEST, END):
-            key = KEY + ["ts_15min"]
-            cols = key + ["congestion"] + LABELS
-            a, b = [
-                pd.read_parquet(root / f"{d}.parquet", columns=cols) for root in [here, run.root]
-            ]
-            for frame in [a, b]:
-                frame["ts_15min"] = pd.to_datetime(frame.ts_15min, utc=True)
-            j = a.merge(b, on=key, suffixes=("_old", "_new"), how="inner", validate="one_to_one")
-            morning = j.ts_15min.dt.tz_convert(TZ).dt.strftime("%H:%M").eq("07:30")
-            m = j.loc[morning]
-            for col in ["congestion"] + LABELS:
-                x, y = [j[col + "_" + k].to_numpy("d", na_value=np.nan) for k in ["old", "new"]]
-                ok = np.isfinite(x) & np.isfinite(y)
-                diffs.append(
-                    dict(
-                        date=str(d),
-                        field=col,
-                        old_rows=len(a),
-                        new_rows=len(b),
-                        common=len(j),
-                        only_old=len(a) - len(j),
-                        only_new=len(b) - len(j),
-                        both_values=int(ok.sum()),
-                        gained=int((np.isnan(x) & np.isfinite(y)).sum()),
-                        lost=int((np.isfinite(x) & np.isnan(y)).sum()),
-                        common_0730=len(m),
-                        old_mean_0730=m[col + "_old"].mean(),
-                        new_mean_0730=m[col + "_new"].mean(),
-                        changed=int((abs(x[ok] - y[ok]) > 2e-6).sum()),
-                        changed_level=int((classes(x[ok]) != classes(y[ok])).sum()),
-                        sum_abs_change=float(abs(x[ok] - y[ok]).sum()),
-                    )
-                )
-        return pd.DataFrame(diffs)
-    except Exception as err:
-        print("Không đối chiếu được tệp cũ. Phần học vẫn dùng độc lập dữ liệu mới.", str(err)[:160])
-        return pd.DataFrame()
-
-
-def prepare(run):
+def training_sources(run, from_gold=False):
+    """Hai phần có nhãn. Không mở tệp 23–28/12 khi học."""
+    if not from_gold:
+        return [(run.home / "data" / s["file"], s) for s in TRAIN_CACHES]
     client = login()
-    path, meta = read_gold(run, client, BEGIN, END, "train_eval", MAX_BYTES)
-    info = split_file(path, run.root, BEGIN, END)
-    slots, days = clean_audit(path)
-    path.unlink()
-    expected = dates(BEGIN, END)
+    result = []
+    for start, end, tag in [(BEGIN, VALID - DAY, "train22"), (VALID, TEST - DAY, "valid22")]:
+        _, info = read_gold(run, client, start, end, tag, MAX_BYTES)
+        result.append((run.data / info["file"], info))
+    return result
+
+
+def split_verified(run, source, first, last, labels=True):
+    path, info = source
     require(
-        len(expected) == 38 and set(pd.to_datetime(days.date).dt.date) == set(expected),
-        "Thiếu ngày hoặc có ngày đã loại",
+        path.is_file() and path.stat().st_size == info["size"], f"Thiếu hoặc sai kích thước {path}"
     )
-    require(not (run.root / f"{INCIDENT}.parquet").exists(), "Còn ngày sự cố trong dữ liệu đã tách")
-    print(EXCLUSION_REASON)
-    print("Số ngày hợp lệ", len(expected), "· số ngày chấm chính", len(dates(TEST, END)))
-    print(
-        "Biến chất lượng hiện có",
-        [k for k in QUALITY if k in meta["meta"]["fields"]] or "không có cột bổ sung",
-    )
-    if info["missing_congestion"] or info["peak_null"]:
-        print(
-            "Lưu ý. Ô thiếu chỉ số bị loại khi học và chấm. Ô thiếu cờ giờ cao điểm chỉ vào nhóm cả ngày."
+    local = run.cache / "verified.parquet"
+    transfer(path, local, info["sha256"])
+    require(pq.ParquetFile(local).metadata.num_rows == info["n"], "Sai số dòng nguồn")
+    split_file(local, run.root, first, last, evaluation=labels)
+    local.unlink()
+
+
+def inputs_for_test(run, official=True):
+    """Giữ riêng 16–22/12. Chỉ dùng phần 23–28/12 của tệp refresh để chấm."""
+    if official:
+        training = {"from_gold": False, "sources": TRAIN_CACHES}
+    else:
+        training = json.loads((run.store / "sources.json").read_text())
+    history = training["sources"][1]
+    if training["from_gold"]:
+        folder = run.data
+        _, data = read_gold(run, login(), TEST, END, "refresh_test22", MAX_BYTES)
+    else:
+        folder = run.home / "data"
+        manifest = run.home / REF_FOLDER / "23_28" / "complete.json"
+        data = json.loads(manifest.read_text())["source"]
+        require(
+            data["sha256"] == OBS_SHA
+            and data["meta"]["first"] == str(VALID)
+            and data["meta"]["last"] == str(END)
+            and data["meta"]["filter"] == "imputed_share=0",
+            "Sai nguồn 23–28/12 trong báo cáo",
         )
-    changes = audit_changes(run)
-    msg = "Không có cột share_tomtom_derived. Kiểm tra phiên bản Gold với TV2."
-    if "with_derived" in days:
-        n = int(days.with_derived.sum())
-        msg = f"{n:,} ô có TomTom suy từ tốc độ, trên {int(days.n.sum()):,} ô."
-        if (days.with_derived == 0).any():
-            msg += " Có ngày không thấy ô nào được suy, cần đối chiếu đồng bộ."
-    print(msg)
-    if not changes.empty:
-        c = changes.query("field=='congestion'")
-        print(
-            "Trên khóa chung của sáu ngày hợp lệ, số giá trị đổi",
-            int(c.changed.sum()),
-            "· số đổi mức",
-            int(c.changed_level.sum()),
-        )
-        print("Chỉ số trung bình lúc 07:30 · cùng mã đoạn, chiều và giờ")
-        print(c[["date", "common_0730", "old_mean_0730", "new_mean_0730"]].round(4))
-        if c.changed.sum() == 0 and c.gained.sum() + c.lost.sum() == 0:
-            msg += " CẢNH BÁO. Không thấy thay đổi chỉ số trên khóa chung của tuần cũ."
-            print(msg)
-    select = [
-        k
-        for k in ["date", "slot", "n", "zero_pct", "mean_congestion", "with_derived_pct"]
-        if k in slots
-    ]
-    print("Tình trạng lúc 07:30 trong sáu ngày hợp lệ.")
-    print(
-        slots[(slots.slot == "07:30") & (slots.date.astype(str) >= "2026-12-09")][select].round(4)
-    )
-    write_json(
-        run.out / "snapshot.json",
-        dict(snapshot=meta, quality=info, note=msg, exclusion=EXCLUSION_REASON, days_used=expected),
-    )
-    for k, t in [("slots", slots), ("days", days), ("changes", changes)]:
-        t.to_csv(run.out / (k + ".csv"), index=False)
-    return client, meta, info, slots, days, changes, msg
+    for s in [history, data]:
+        require(Path(s["file"]).name == s["file"], "Tên tệp không hợp lệ")
+    split_verified(run, (folder / history["file"], history), VALID, TEST - DAY, False)
+    split_verified(run, (folder / data["file"], data), TEST, END, False)
+    if official:
+        for d in dates(TEST, END):
+            q = pq.ParquetFile(run.root / f"{d}.parquet")
+            require(
+                q.metadata.num_rows == EXPECTED[d, 15]
+                and not set(LABELS) & set(q.schema_arrow.names),
+                f"Số quan sát hoặc cột kiểm tra sai ngày {d}",
+            )
+    return data
 
 
 def main(argv=None):
-    arg = parser("Đọc và lưu bộ dữ liệu học từ Gold", train=True)
-    arg.add_argument("--force-read", action="store_true", help="Bỏ qua bản lưu đã kiểm tra")
+    arg = parser("Đọc Gold để chuẩn bị dữ liệu học Final_22")
+    arg.add_argument("--force-read", action="store_true", help="Bỏ qua bộ nhớ đệm")
     args = arg.parse_args(argv)
-    with session(args, "09_15_bo_10") as run:
-        _, meta = read_gold(run, login(), BEGIN, END, "train_eval", MAX_BYTES)
-        print("Đã kiểm tra", meta["n"], "dòng tại", run.data / meta["file"])
+    with session(args.work) as run:
+        run.force_read = args.force_read
+        for path, spec in training_sources(run, True):
+            print(spec["n"], "dòng", path)
 
 
 if __name__ == "__main__":

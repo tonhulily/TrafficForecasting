@@ -48,7 +48,11 @@ def save_forecast(run, f, d, h, values, folder, created):
         )
     )
     require(
-        not result.forecast_ts.dt.tz_convert(TZ).dt.date.isin(BAD).any()
+        h in (15, 30, 60)
+        and result.date.eq(d).all()
+        and result.forecast_ts.dt.tz_convert(TZ).dt.date.eq(d).all()
+        and result.forecast_ts.dt.floor("15min").eq(result.forecast_ts).all()
+        and not result.forecast_ts.dt.tz_convert(TZ).dt.date.isin(BAD).any()
         and not result.target_ts.dt.tz_convert(TZ).dt.date.isin(BAD).any()
         and result.congestion_pred.between(0, 1).all()
         and not result.isna().any().any()
@@ -63,3 +67,15 @@ def save_forecast(run, f, d, h, values, folder, created):
     require(path.stat().st_size == temp.stat().st_size, "Bản sao trên Drive bị thiếu")
     temp.unlink()
     return dict(date=str(d), h=h, n=len(result), file=path.name)
+
+
+def transfer(src, dst, sha=None):
+    require(src.is_file(), f"Thiếu tệp {src}. Kiểm tra tài khoản Drive và thư mục Final.")
+    dst.parent.mkdir(exist_ok=True, parents=True)
+    part = dst.with_name(dst.name + ".part_" + uuid.uuid4().hex[:8])
+    shutil.copyfile(src, part)
+    require(
+        part.stat().st_size == src.stat().st_size and (not sha or checksum(part) == sha),
+        f"Tệp không khớp phiên bản đã kiểm chứng {src.name}",
+    )
+    part.replace(dst)

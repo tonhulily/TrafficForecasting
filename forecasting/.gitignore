@@ -33,3 +33,10 @@ h*_level.txt
 h*_score.txt
 h*_now.txt
 lgbm_h*.txt
+TV1_thu_nghiem_*/
+retrain_final22/
+final22_cache/
+dashboard_*/
+forecast_*/
+ket_qua_*/
+*.part

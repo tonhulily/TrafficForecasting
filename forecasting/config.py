@@ -1,9 +1,7 @@
-"""Thiết lập TV1 và các thư mục riêng của từng lần chạy."""
+"""Final_22 · lịch học, hợp đồng dữ liệu và đường dẫn do các notebook tạo."""
 
 import argparse
-import json
 import os
-import re
 import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -11,7 +9,6 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import lightgbm as lgb
 import numpy as np
 
 PROJECT = "project-1e7fe284-72ce-467c-baf"
@@ -19,14 +16,12 @@ LOCATION = "us-central1"
 TABLE = PROJECT + ".traffic_gold.features_15min"
 MAX_BYTES = 5_000_000_000
 NTRAIN, NVAL, ROUNDS, LEAVES, REG_ROUNDS = 50000, 40000, 320, 63, 520
-THREADS = min(6, os.cpu_count() or 2)
-# Giữ khóa lưu mô hình vì tập học và cách học không đổi. Đánh dấu riêng kết quả chấm.
+THREADS = min(2, os.cpu_count() or 2)
 REV = "TV1_final_20261221_r2"
 
 CUT = np.array([0.2, 0.4, 0.6], dtype="d")
 NAMES = ["Thoáng", "Đông", "Ùn", "Tắc"]
 
-ORIGINAL = "93343ee4f5f1f281c8b99245723af7086ed5e1790edf96993841e67e5ebf226c"
 
 TZ = "Asia/Ho_Chi_Minh"
 DAY = timedelta(days=1)
@@ -36,14 +31,14 @@ LABELS = [f"target_{h}min" for h in H]
 QUALITY = ["share_tomtom_derived", "share_both_sources", "here_quality", "n_obs_5min"]
 COLUMNS = KEY + ["ts_15min", "date", "congestion", "is_peak", "road_name", "highway", "n_sources"]
 BEGIN, VALID, BLEND, TEST, END = map(
-    date.fromisoformat, ("2026-11-05", "2026-12-02", "2026-12-05", "2026-12-09", "2026-12-15")
+    date.fromisoformat, ("2026-11-05", "2026-12-16", "2026-12-19", "2026-12-23", "2026-12-28")
 )
 INCIDENT = date(2026, 12, 10)
 BAD = {date(2026, 11, 7), date(2026, 11, 9), INCIDENT}
 EXCLUSION_REASON = (
     "Sự cố API ngày 10/12/2026 theo xác nhận của nhóm, loại toàn ngày theo giờ Việt Nam."
 )
-assert TEST > BLEND and INCIDENT > TEST and INCIDENT <= END
+assert BEGIN < INCIDENT < VALID < BLEND < TEST <= END and INCIDENT in BAD
 HIGHWAYS = (
     "motorway",
     "motorway_link",
@@ -76,113 +71,172 @@ def require(ok, message):
 
 VIETNAM = ZoneInfo(TZ)
 TASKS = ("level", "score", "now")
-SAVE_PREDICTIONS = True
-PERIODS = {
-    "09_15_bo_10": ([9, 11, 12, 13, 14, 15], "tv1_6d_excl_20261210_v1", "result_6ngay_*"),
-    "16_22": (list(range(16, 23)), "tv1_16_22_holdout_dec10_v1", "verify_16_22_*"),
-    "23_28": (list(range(23, 29)), "tv1_refresh_dec_v1", "refresh_*"),
-    "29": ([29], "tv1_refresh_dec_v1", "refresh_*"),
-}
-FINAL_SIGNATURE = "21209c3ca1d2eed4ea8bac7c0b8d9924cde09b307cbdff517dba5dde8ceec437"
-FINAL_SETTINGS_DIGEST = "649e9143567f096e2cf292d12aebe5ba49cb478c5e9926e9ebf66c0268788871"
-FINAL_SNAPSHOT = json.loads(
-    '{"meta": {"source": "project-1e7fe284-72ce-467c-baf.traffic_gold.features_15min", "modified": "2026-12-22T00:38:12.988000+00:00", "first": "2026-11-05", "last": "2026-12-15", "fields": ["osm_way_id", "direction", "ts_15min", "date", "congestion", "is_peak", "road_name", "highway", "n_sources", "target_15min", "target_30min", "target_60min", "imputed_share", "share_tomtom_derived", "share_both_sources", "here_quality", "n_obs_5min"], "exclude": ["2026-11-07", "2026-11-09", "2026-12-10"], "filter": "imputed_share=0"}, "sha256": "9c43dda1a2b01dd9b5fcef5aa207cc4f0085286802120c963a2a67e7babd5409", "size": 418387740, "file": "train_eval_8cec44604b0d5709e993_9c43dda1a2b01dd9.parquet", "n": 17678327, "bytes_est": 2482382028, "read_bytes": 2483027968, "cached": false}'
-)
 
 
-@dataclass
-class Run:
-    """Một lần chạy, không tạo thư mục hoặc kết nối Cloud khi import."""
+ORIG_SIG = "21209c3ca1d2eed4ea8bac7c0b8d9924cde09b307cbdff517dba5dde8ceec437"
+FEATURES = [
+    "now",
+    "lag1",
+    "lag2",
+    "lag3",
+    "lag4",
+    "lag8",
+    "d15",
+    "d30",
+    "d60",
+    "d120",
+    "acc",
+    "obs1h",
+    "mean1h",
+    "sd1h",
+    "range1h",
+    "peak",
+    "slot",
+    "sin_day",
+    "cos_day",
+    "weekday",
+    "weekend",
+    "direction",
+    "highway",
+    "sources",
+    "street",
+    "peers",
+    "n_street",
+    "street_d30",
+    "x_peer",
+    "city",
+    "city_d30",
+    "road_type_mean",
+    "yesterday",
+    "lastweek",
+    "share_tomtom_derived",
+    "share_both_sources",
+    "here_quality",
+    "n_obs_5min",
+    "road_sd",
+    "road_jam",
+    "road_slow",
+    "road_zero",
+    "way_other_dir",
+    "way_dir_gap",
+    "link_n",
+    "link_strength",
+    "link_mean",
+    "link_gap",
+    "link_jam",
+    "link_d30",
+    "hist",
+    "hist_n",
+    "hist_sd",
+    "hist_jam",
+    "hist_near",
+    "way_mean",
+    "target_we",
+    "target_slot",
+    "local_p0",
+    "local_p1",
+    "local_p2",
+    "local_p3",
+    "yday_target",
+    "week_target",
+    "yday_slope",
+    "week_slope",
+    "hist_now",
+    "hist_slope",
+    "anom_now",
+    "anom_target",
+    "anom_smooth",
+    "expected_change",
+    "yday_diff",
+    "week_diff",
+    "hist_spread",
+    "network_anom",
+    "share_zero",
+    "share_multi",
+    "network_expected",
+    "relative_anom",
+]
+TRAIN_CACHES = [
+    {
+        "file": "train_eval_8cec44604b0d5709e993_9c43dda1a2b01dd9.parquet",
+        "n": 17678327,
+        "sha256": "9c43dda1a2b01dd9b5fcef5aa207cc4f0085286802120c963a2a67e7babd5409",
+        "size": 418387740,
+    },
+    {
+        "file": "followup_aaca1cad5e37df2a0053_f51249df741c0a07.parquet",
+        "n": 3266834,
+        "sha256": "f51249df741c0a0704abd28a84e06a2acb863154955a8f9b5bf6405051a2b8d8",
+        "size": 68237783,
+    },
+]
+DAILY_COUNTS = (466499, 467798, 467438, 466466, 464336, 466815)
+REF_FOLDER = "refresh_20261229_103926_824582"
+REF_VERSION = "tv1_refresh_dec_v1"
 
-    work: Path
-    cache: Path
-    period: str
-    result: str = ""
-    force_read: bool = False
-    signature: str = FINAL_SIGNATURE
-    settings_digest: str = FINAL_SETTINGS_DIGEST
-    snapshot: dict = field(default_factory=lambda: dict(FINAL_SNAPSHOT))
-    cols: list = field(default_factory=list)
-    settings: dict = field(default_factory=dict)
-    runid: str = field(default_factory=lambda: datetime.now(VIETNAM).strftime("%Y%m%d_%H%M%S_%f"))
 
-    def __post_init__(self):
-        require(self.period in PERIODS, "Giai đoạn không hợp lệ")
-        require(lgb.__version__ == "4.6.0", "Cần cài lightgbm==4.6.0 theo requirements.txt")
-        self.work = Path(self.work).expanduser().resolve()
-        self.home = self.work / REV
-        self.data = self.home / "data"
-        self.old = self.work / "features_20261105_20261215.parquet"
-        self.root = self.cache / "days"
-        self.samples = self.cache / "samples"
-        numbers, self.eval_version, self.pattern = PERIODS[self.period]
-        self.evaluated = self.period in ("09_15_bo_10", "16_22")
-        self.days = [date(2026, 12, k) for k in numbers]
-        self.out = self.home / self.pattern.replace("*", self.runid)
-        if self.result:
-            require(
-                Path(self.result).name == self.result and self.result not in (".", ".."),
-                "Chỉ nhập tên thư mục cha của bộ kết quả.",
-            )
-
-    @property
-    def store(self):
-        return self.home / ("models_" + self.signature[:18])
-
-    @property
-    def version(self):
-        return self.eval_version + "_" + self.signature[:12]
-
-    def select_model(self, filename):
-        """Dùng mô hình tự học lại chỉ khi người chạy chỉ rõ tệp tham chiếu."""
-        obj = json.loads(Path(filename).read_text(encoding="utf-8"))
-        meta = obj["snapshot"]
-        require(
-            meta["meta"]["source"] == TABLE and Path(meta["file"]).name == meta["file"],
-            "Nguồn dữ liệu khác thiết lập",
-        )
-        for key in ("signature", "settings_digest"):
-            require(re.fullmatch("[a-f0-9]{64}", obj[key]), "Mã mô hình không hợp lệ")
-        self.signature, self.settings_digest, self.snapshot = (
-            obj["signature"],
-            obj["settings_digest"],
-            meta,
-        )
+# Tham chiếu đúng bản đã công bố. Bản học lại có mã riêng dù cùng lịch học.
+SIG = "ea01ae63131c6cdf27b0f150a72260f1602c1e7b17e490d8aeab8200d2fe5aa5"
+MODEL_HASH = "fcd0488af00d6637172f49e8d6a584904c6b7314f636cf0e5bdf1ae0cdcae895"
+OBS_SHA = "734f807aaf022a598fcf2dfdd3fd5418da1053842c03d8b114ef3136c79ea46f"
+EVAL_VERSION = "tv1_final22_23_28_v1"
+NEW = EVAL_VERSION + "_" + SIG[:12]
+OLD = REF_VERSION + "_" + ORIG_SIG[:12]
+OLD_CREATED = "2026-12-29T03:43:10.368000Z"
+RELEASE_CREATED = "2026-12-29T09:47:59.301340Z"
+RELEASE = Path("TV1_thu_nghiem_2212") / SIG[:16]
+RESULT = "dashboard_20261229_165838_807178_aae9a2"
+DAYS = dates(TEST, END)
+EXPECTED = {(d, h): n for d, n in zip(DAYS, DAILY_COUNTS) for h in H}
+PC = "date forecast_ts target_ts horizon_min osm_way_id direction congestion_pred model_version created_at".split()
+PT = "DATE TIMESTAMP TIMESTAMP INT64 INT64 INT64 FLOAT64 STRING TIMESTAMP".split()
+EC = "granularity model horizon_min scope n mae rmse trung_dung_muc bat_duoc_ca_tac bao_tac_la_dung eval_start eval_end created_at".split()
+ET = "STRING STRING INT64 STRING INT64 FLOAT64 FLOAT64 FLOAT64 FLOAT64 FLOAT64 DATE DATE TIMESTAMP".split()
+DB = PROJECT + ".traffic_forecast"
+PRED, EVAL = DB + ".predictions", DB + ".evaluation"
+REGION = LOCATION
 
 
-def parser(description, *, train=False):
+def parser(description):
     arg = argparse.ArgumentParser(description=description)
     arg.add_argument(
         "--work",
         type=Path,
         default=os.environ.get("FORECAST_WORK", "artifacts"),
-        help="Thư mục cha của TV1_final_20261221_r2",
+        help="Thư mục tv1_forecasting, trên Drive hoặc máy cá nhân",
     )
-    if not train:
-        arg.add_argument(
-            "--model", type=Path, help="model_ref.json nếu đã tự huấn luyện bằng train.py"
-        )
     return arg
 
 
+@dataclass
+class Run:
+    work: Path
+    cache: Path
+    signature: str = SIG
+    eval_version: str = EVAL_VERSION
+    store: Path | None = None
+    settings: dict = field(default_factory=dict)
+    cols: list = field(default_factory=list)
+    items: list = field(default_factory=list)
+
+    def __post_init__(self):
+        self.work = Path(self.work).expanduser().resolve()
+        self.home = self.work / REV
+        self.data = self.work / "final22_cache"
+        self.store = self.store or self.work / RELEASE / "models"
+        self.runid = datetime.now(VIETNAM).strftime("%Y%m%d_%H%M%S_%f")
+        self.root = self.cache / "days"
+        self.samples = self.cache / "samples"
+        self.out = self.cache / "output"
+        self.out.mkdir(parents=True)
+        self.force_read = False
+
+    @property
+    def version(self):
+        return self.eval_version + "_" + self.signature[:12]
+
+
 @contextmanager
-def session(args, period):
-    with tempfile.TemporaryDirectory(prefix="tv1_") as tmp:
-        run = Run(
-            args.work,
-            Path(tmp),
-            period,
-            getattr(args, "result", ""),
-            getattr(args, "force_read", False),
-        )
-        if getattr(args, "model", None):
-            run.select_model(args.model)
-        print("Thư mục Final", run.home)
-        yield run
-
-
-def require_complete_period(run):
-    cutoff = datetime.combine(run.days[-1] + DAY, datetime.min.time(), tzinfo=VIETNAM) + timedelta(
-        hours=8
-    )
-    require(datetime.now(VIETNAM) >= cutoff, f"Chỉ chạy sau {cutoff} khi Gold đủ dữ liệu")
+def session(work):
+    with tempfile.TemporaryDirectory(prefix="tv1_final22_") as tmp:
+        yield Run(work, Path(tmp))

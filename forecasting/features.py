@@ -43,6 +43,7 @@ def split_file(src, dest, first=BEGIN, last=END, evaluation=True):
     pf = pq.ParquetFile(src)
     names = pf.schema_arrow.names
     cols = COLUMNS + (LABELS if evaluation else [])
+    require("imputed_share" in names, "Thiếu imputed_share để loại ô nội suy")
     require(set(cols) <= set(names), f"Thiếu cột {set(cols) - set(names)}")
     cols += [k for k in QUALITY if k in names]
     optional = [k for k in ("imputed_share", "minute_of_day", "dow", "is_weekend") if k in names]
@@ -55,7 +56,7 @@ def split_file(src, dest, first=BEGIN, last=END, evaluation=True):
         missing_congestion=0,
         imputed=0,
         peak_null=0,
-        imputed_filter="verified" if "imputed_share" in names else "assumed_by_source_SQL",
+        imputed_filter="verified",
     )
     try:
         for batch in pf.iter_batches(
@@ -89,7 +90,7 @@ def split_file(src, dest, first=BEGIN, last=END, evaluation=True):
                     )
             ok = local.isin(valid_dates)
             if "imputed_share" in names:
-                imp = t["imputed_share"].to_pandas().fillna(0).ne(0)
+                imp = t["imputed_share"].to_pandas().fillna(1).ne(0)
                 counts["imputed"] += int((ok & imp).sum())
                 ok &= ~imp
             y = t["congestion"].to_pandas()
@@ -572,7 +573,7 @@ def sample(path, day, h, feat, y, mask, limit):
     np.save(out / f"{day}.npy", a, allow_pickle=False)
 
 
-def build(root, run, cache, preset):
+def build(root, run, cache):
     """Mỗi nhãn phải xảy ra trước ranh giới kế tiếp. Thống kê học chỉ đến hôm qua."""
     ntrain, nval = NTRAIN, NVAL
     day_list = dates(BEGIN, TEST - DAY)

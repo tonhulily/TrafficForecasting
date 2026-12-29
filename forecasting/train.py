@@ -1,39 +1,40 @@
-"""Huấn luyện 9 mô hình, chọn trọng số trước kỳ kiểm tra và xuất đánh giá sáu ngày."""
+"""Huấn luyện 9 mô hình và chọn trọng số trước kỳ kiểm tra sáu ngày."""
 
 import gc
 import hashlib
 import json
 import shutil
+import time
+from pathlib import Path
 
 import lightgbm as lgb
 import numpy as np
-import pandas as pd
 
 from .config import (
-    END,
+    BEGIN,
+    DAY,
+    FEATURES,
     LEAVES,
-    NTRAIN,
-    NVAL,
     REG_ROUNDS,
-    REV,
+    RELEASE,
     ROUNDS,
     TASKS,
     TEST,
     THREADS,
+    VALID,
     H,
     parser,
     require,
     session,
 )
-from .evaluate import evaluate, export
-from .extract import prepare
+from .extract import split_verified, training_sources
 from .features import build, samples
 from .models import base_score, choice, predict_booster
 from .storage import checksum, write_json
 
 
 def threshold_on_validation(y, score):
-    # Khảo sát trên tập 05–08/12. Mặc định cần >=100 dự báo để xét mục tiêu precision 60%.
+    # Khảo sát trên tập 19–22/12. Mặc định cần >=100 dự báo để xét mục tiêu precision 60%.
     cuts = np.arange(1, 100) / 100
     idx = np.argsort(score)
     k = np.searchsorted(score[idx], cuts)
@@ -189,11 +190,17 @@ def fit_once(run, h, task):
     tmp = run.cache / model_file.name
     final.save_model(str(tmp))
     info["digest"] = checksum(tmp)
-    shutil.copyfile(tmp, model_file)
-    require(checksum(model_file) == info["digest"], "Drive ghi mô hình chưa đủ. Chạy lại ô này.")
+    part_file = model_file.with_suffix(".txt.part")
+    shutil.copyfile(tmp, part_file)
+    require(checksum(part_file) == info["digest"], "Tệp lưu tạm chưa đủ")
+    part_file.replace(model_file)
+    require(
+        checksum(model_file) == info["digest"],
+        "Drive ghi mô hình chưa đủ. Kiểm tra ổ đĩa trước khi chạy lại.",
+    )
     js = run.cache / info_file.name
     js.write_text(json.dumps(info, indent=2))
-    partial = info_file.with_suffix(".partial")
+    partial = info_file.with_suffix(".json.partial")
     shutil.copyfile(js, partial)
     partial.replace(info_file)
     return info
@@ -220,95 +227,115 @@ def ready(run):
         return False
 
 
-def train(run):
-    run.out.mkdir(exist_ok=False, parents=True)
-    _, meta, info, slots, days, changes, note = prepare(run)
-    run.signature = hashlib.sha256(
-        json.dumps(
-            [REV, meta["sha256"], NTRAIN, NVAL, ROUNDS, LEAVES, REG_ROUNDS, lgb.__version__]
-        ).encode()
-    ).hexdigest()
-
-    run.store.mkdir(exist_ok=True)
-    run.snapshot = meta
-    print("Thư mục mô hình", run.store)
-    if ready(run):
-        saved = json.loads((run.store / "finished.json").read_text())
-        run.settings = {int(h): x for h, x in saved["models"].items()}
-        run.cols = saved["cols"]
-        print("Đã khớp dữ liệu và 9 mô hình. Bỏ qua huấn luyện.")
-    else:
-        require(
-            not (run.store / "finished.json").exists(),
-            "Bộ đã lưu không vượt qua kiểm tra. Chọn thư mục học riêng để giữ nguyên phiên bản cũ.",
-        )
-        run.cols = build(run.root, run.out, run.samples, "standard")
-        require(len(run.cols) == len(set(run.cols)) == 80, "Cột học không khớp")
-        shutil.copyfile(run.out / "history.npz", run.store / "profile.npz")
-        shutil.copyfile(run.out / "labels_train.csv", run.store / "labels_train.csv")
-        run.settings = {}
-        for h in H:
-            run.settings[h] = {}
-            for task in TASKS:
-                run.settings[h][task] = fit_once(run, h, task)
-                gc.collect()
-            va, vb = [
-                np.load(run.store / f"val_{h}_{task}.npy", allow_pickle=False)
-                for task in ["score", "now"]
-            ]
-            require(np.array_equal(va[:, 0], vb[:, 0]), "Hai tập chọn trọng số khác nhau")
-            trials = []
-            for i in range(21):
-                w = i / 20
-                er = w * va[:, 1] + (1 - w) * vb[:, 1] - va[:, 0]
-                trials.append([float(abs(er).mean()), float(np.sqrt((er**2).mean())), w])
-            loss, rmse, w = min(trials)
-            run.settings[h]["weight_score"] = w
-            run.settings[h]["selection_mae"] = loss
-            run.settings[h]["selection_rmse"] = rmse
+def refit(run):
+    require(
+        not (run.store / "finished.json").exists(),
+        "Hãy kiểm tra thư mục thí nghiệm trước khi chạy lại.",
+    )
+    run.cols = build(run.root, run.out, run.samples)
+    require(
+        run.cols == FEATURES and len(run.cols) == len(set(run.cols)) == 80, "Cột học không khớp"
+    )
+    shutil.copyfile(run.out / "history.npz", run.store / "profile.npz")
+    shutil.copyfile(run.out / "labels_train.csv", run.store / "labels_train.csv")
+    run.settings = {}
+    for h in H:
+        run.settings[h] = {}
+        for task in TASKS:
+            start = time.monotonic()
+            run.settings[h][task] = fit_once(run, h, task)
             print(
-                h,
-                "phút · tỷ trọng hồi quy theo lịch sử và hiện tại",
-                w,
-                "· MAE chọn phối hợp",
-                round(loss, 6),
-                flush=True,
+                f"Đã lưu {h} phút · {task} · {(time.monotonic() - start) / 60:.1f} phút", flush=True
             )
-        saved = dict(
-            signature=run.signature,
-            cols=run.cols,
-            models=run.settings,
-            history=checksum(run.store / "profile.npz"),
+            gc.collect()
+        va, vb = [
+            np.load(run.store / f"val_{h}_{task}.npy", allow_pickle=False)
+            for task in ["score", "now"]
+        ]
+        require(np.array_equal(va[:, 0], vb[:, 0]), "Hai tập chọn trọng số khác nhau")
+        trials = []
+        for i in range(21):
+            w = i / 20
+            er = w * va[:, 1] + (1 - w) * vb[:, 1] - va[:, 0]
+            trials.append([float(abs(er).mean()), float(np.sqrt((er**2).mean())), w])
+        loss, rmse, w = min(trials)
+        run.settings[h]["weight_score"] = w
+        run.settings[h]["selection_mae"] = loss
+        run.settings[h]["selection_rmse"] = rmse
+        print(
+            h,
+            "phút · tỷ trọng hồi quy theo lịch sử và hiện tại",
+            w,
+            "· MAE chọn phối hợp",
+            round(loss, 6),
+            flush=True,
         )
-        write_json(run.store / "finished.json", saved)
-    print("Bắt đầu đánh giá, không chỉnh mô hình theo điểm kiểm tra.")
-
-    ref = dict(
+    saved = dict(
         signature=run.signature,
-        snapshot=meta,
-        settings_digest=hashlib.sha256(
-            json.dumps(saved["models"], sort_keys=True).encode()
-        ).hexdigest(),
+        cols=run.cols,
+        models=run.settings,
+        history=checksum(run.store / "profile.npz"),
     )
-    write_json(run.out / "model_ref.json", ref)
-    print("Tệp dùng cho --model", run.out / "model_ref.json")
-    main = evaluate(run, TEST, END, "09_15_bo_10")
-    if (run.store / "labels_train.csv").is_file():
-        main["labels_train"] = pd.read_csv(run.store / "labels_train.csv")
-    main.update(quality_by_slot=slots, quality_by_day=days, changes=changes)
+    write_json(run.store / "finished.json", saved)
 
-    report = export(
-        run, main, "tv1_final_6ngay.zip", dict(snapshot=meta, checks=info, message=note)
+
+def train(run, from_gold=False):
+    """Tái huấn luyện có checkpoint, luôn tách khỏi thư mục đã công bố."""
+    require(lgb.__version__ == "4.6.0", "Cần LightGBM 4.6.0")
+    sources = training_sources(run, from_gold)
+    code = Path(__file__).parent
+    identity = dict(
+        source=[s["sha256"] for _, s in sources],
+        from_gold=from_gold,
+        lgb=lgb.__version__,
+        threads=THREADS,
+        code={
+            k: checksum(code / k)
+            for k in ["config.py", "features.py", "models.py", "train.py", "extract.py"]
+        },
     )
-    return report
+    run.signature = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+    run.store = run.work / "retrain_final22" / run.signature[:16] / "models"
+    require(
+        run.home.resolve() not in run.store.resolve().parents
+        and (run.work / RELEASE).resolve() not in run.store.resolve().parents,
+        "Trùng thư mục đã chốt",
+    )
+    run.store.mkdir(exist_ok=True, parents=True)
+    if ready(run):
+        print("Đã có đủ 9 mô hình. Dùng lại", run.store)
+        return run.store
+    require(
+        not (run.store / "finished.json").exists(), "Bản học lại không toàn vẹn. Kiểm tra thư mục."
+    )
+    print("Thư mục học lại", run.store)
+    split_verified(run, sources[0], BEGIN, VALID - DAY)
+    split_verified(run, sources[1], VALID, TEST - DAY)
+    write_json(
+        run.store / "sources.json",
+        dict(
+            from_gold=from_gold,
+            signature=run.signature,
+            sources=[s for _, s in sources],
+            identity=identity,
+        ),
+    )
+    refit(run)
+    require(ready(run), "Thiếu mô hình hoặc hồ sơ sau khi học lại")
+    print("Đã tạo đủ 9 mô hình. Đánh giá với --model-dir", run.store)
+    return run.store
 
 
 def main(argv=None):
-    arg = parser("Huấn luyện và đánh giá sáu ngày 09, 11–15/12", train=True)
-    arg.add_argument("--force-read", action="store_true", help="Đọc lại Gold dù có bản lưu")
+    arg = parser("Huấn luyện Final_22 trong thư mục riêng")
+    arg.add_argument(
+        "--from-gold",
+        action="store_true",
+        help="Đọc hoặc dùng cache Gold thay cho hai snapshot đã chốt",
+    )
     args = arg.parse_args(argv)
-    with session(args, "09_15_bo_10") as run:
-        return train(run)
+    with session(args.work) as run:
+        train(run, args.from_gold)
 
 
 if __name__ == "__main__":

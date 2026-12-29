@@ -2,12 +2,12 @@
 
 import hashlib
 import json
-import shutil
 
+import lightgbm as lgb
 import numpy as np
 
-from .config import CUT, END, INCIDENT, TASKS, THREADS, VALID, H, require
-from .features import split_file
+from .config import CUT, FEATURES, MODEL_HASH, SIG, TASKS, THREADS, H, require
+from .features import matrix
 from .storage import checksum
 
 
@@ -45,48 +45,60 @@ def predict_booster(run, model, x, task):
     return np.clip(base_score(run, x, task) + y, 0.0, 1.0)
 
 
-def restore(run):
-    meta = run.snapshot
-    settings_digest = run.settings_digest
-    require(
-        (run.store / "finished.json").is_file(),
-        f"Thiếu hồ sơ chín mô hình. Kiểm tra Drive đã chạy bản Final và thư mục {run.store}",
-    )
-    saved = json.loads((run.store / "finished.json").read_text())
-    require(
-        saved["signature"] == run.signature
-        and hashlib.sha256(json.dumps(saved["models"], sort_keys=True).encode()).hexdigest()
-        == settings_digest,
-        "Lần huấn luyện trên Drive không khớp kết quả đã gửi",
-    )
+def restore(run, model_dir=None):
+    """Mặc định chỉ nhận đúng mô hình công bố. Bản huấn luyện lại mang mã riêng."""
+    require(lgb.__version__ == "4.6.0", "Cần LightGBM 4.6.0")
+    if model_dir is not None:
+        run.store = model_dir.expanduser().resolve()
+    saved = json.loads((run.store / "finished.json").read_text(encoding="utf-8"))
+    digest = hashlib.sha256(json.dumps(saved["models"], sort_keys=True).encode()).hexdigest()
+    if model_dir is None:
+        require(
+            saved["signature"] == SIG and digest == MODEL_HASH,
+            "Bộ mô hình, trọng số hoặc ngưỡng khác Final_22",
+        )
+    else:
+        info = json.loads((run.store / "sources.json").read_text(encoding="utf-8"))
+        require(info["signature"] == saved["signature"] != SIG, "Bản học lại phải có mã riêng")
+        run.signature = saved["signature"]
+        run.eval_version = "tv1_retrain22"
     run.cols = saved["cols"]
+    require(run.cols == FEATURES and len(set(run.cols)) == 80, "Sai 80 đặc trưng hoặc thứ tự cột")
+    require(checksum(run.store / "profile.npz") == saved["history"], "Sai hồ sơ lịch sử")
     run.settings = {int(h): v for h, v in saved["models"].items()}
-    require(
-        (run.store / "profile.npz").is_file()
-        and checksum(run.store / "profile.npz") == saved["history"],
-        "Thiếu hoặc sai hồ sơ lịch sử",
-    )
     for h in H:
+        require(0 <= run.settings[h]["weight_score"] <= 1, "Trọng số ngoài miền")
         for task in TASKS:
-            model = run.store / f"h{h}_{task}.txt"
-            rec = run.settings[h][task]
+            info = run.settings[h][task]
             require(
-                rec["features"] == run.cols
-                and rec["signature"] == run.signature
-                and model.is_file()
-                and checksum(model) == rec["digest"],
-                f"Thiếu hoặc sai mô hình {h} phút, {task}",
+                info["signature"] == run.signature
+                and info["features"] == run.cols
+                and checksum(run.store / f"h{h}_{task}.txt") == info["digest"],
+                f"Mô hình h{h}_{task} không khớp",
             )
-    print("Đã xác nhận 9 mô hình, trọng số và ngưỡng.")
-    source = run.data / meta["file"]
-    require(
-        source.is_file() and source.stat().st_size == meta["size"],
-        f"Không thấy bản dữ liệu đã học. Kiểm tra {source}",
-    )
-    local = run.cache / "frozen.parquet"
-    shutil.copyfile(source, local)
-    require(checksum(local) == meta["sha256"], "Dữ liệu lịch sử sai phiên bản")
-    split_file(local, run.root, VALID, END, evaluation=False)
-    local.unlink()
-    require(not (run.root / f"{INCIDENT}.parquet").exists(), "Còn ngày đã loại")
-    print("Đã kiểm tra dữ liệu lịch sử. Sẵn sàng cập nhật.")
+    print("Đã kiểm tra 9 mô hình, 80 đặc trưng và hồ sơ lịch sử", run.signature[:16])
+
+
+def regressors(run):
+    result = {}
+    for h in H:
+        for task in ("score", "now"):
+            model = lgb.Booster(model_file=str(run.store / f"h{h}_{task}.txt"))
+            require(model.feature_name() == run.cols, "Sai thứ tự đặc trưng")
+            result[h, task] = model
+    return result
+
+
+def index_prediction(run, models, h, values):
+    """Hai hồi quy dự đoán phần dư, cộng mốc tham chiếu rồi phối hợp như Colab."""
+    require(list(values) == run.cols, "Thiếu hoặc sai thứ tự đặc trưng")
+    w = run.settings[h]["weight_score"]
+    out = np.empty(len(values["now"]), "d")
+    for start in range(0, len(out), 70000):
+        end = min(start + 70000, len(out))
+        x = matrix(values, np.arange(start, end))
+        score = predict_booster(run, models[h, "score"], x, "score")
+        now = predict_booster(run, models[h, "now"], x, "now")
+        out[start:end] = np.clip(w * score + (1 - w) * now, 0, 1)
+    require(np.isfinite(out).all(), "Dự báo có giá trị trống")
+    return out

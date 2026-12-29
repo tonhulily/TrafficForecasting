@@ -1,179 +1,177 @@
-"""Lệnh dự báo trực tiếp bằng mô hình đã lưu hoặc nạp lại các kỳ đã đánh giá."""
+"""Dự báo bằng Final_22 đã lưu. Xem lại kỳ chính hoặc tạo ngày mới từ Gold."""
 
 import gc
-import json
+from datetime import date, datetime, time
 
-import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
 from .config import (
     DAY,
     END,
-    LABELS,
-    PERIODS,
+    RESULT,
     TEST,
+    TRAIN_CACHES,
     VALID,
+    VIETNAM,
     H,
     dates,
     parser,
     require,
-    require_complete_period,
     session,
 )
-from .extract import clean_audit, read_gold
+from .extract import clean_audit, read_gold, split_verified
 from .features import (
     Days,
     History,
     LevelHistory,
     Window,
     extend_base,
+    lookup,
     make_features,
-    matrix,
     past_links,
     split_file,
 )
-from .models import predict_booster, restore
-from .publish import DST, prepare_local, publish
-from .storage import login, save_forecast, write_json
+from .models import index_prediction, regressors, restore
+from .storage import checksum, login, save_forecast, write_json
 
 
-def locate(run):
-    parents = (
-        [run.home / run.result] if run.result else sorted(run.home.glob(run.pattern), reverse=True)
-    )
-    for parent in parents:
-        path = parent / run.period / "complete.json"
-        if not path.is_file():
-            continue
-        r = json.loads(path.read_text())
-        if (
-            r.get("model") == run.signature
-            and r.get("eval_version") == run.eval_version
-            and r.get("used") == list(map(str, run.days))
-        ):
-            return path.parent
-    raise FileNotFoundError(
-        f"Chưa có bộ kết quả hoàn chỉnh {run.period} đúng phiên bản. Kiểm tra thư mục Drive hoặc chạy lệnh train hoặc evaluate tương ứng."
-    )
+def forecast_days(run, days, *, scoring=False):
+    """Giữ nguyên hồ sơ và liên hệ đã chốt ngày 22. Cửa sổ trễ tiến theo ngày."""
+    require(days and days == dates(days[0], days[-1]) and days[0] >= TEST, "Khoảng dự báo sai")
+    history = dates(VALID, TEST - DAY)
+    recent = dates(days[0] - 7 * DAY, days[0] - DAY)
+    profile = run.store / "profile.npz"
+    src = Days(run.root, sorted(set(history + recent + days)), History.keys(profile))
+    prof = LevelHistory.load(profile, src.keys)
+    window = Window(src)
+    for d in history:
+        window.append(d, src.grid(d))
+    links = past_links(src, window, TEST)
+    for d in recent:
+        if d >= TEST:
+            window.append(d, src.grid(d))
+    models = regressors(run)
 
+    def observed(day):
+        # Giữ độ chính xác của số đo gốc khi phân mức tại các ngưỡng 0,2 / 0,4 / 0,6.
+        values = np.full(src.n * 96, np.nan, "d")
+        if day <= days[-1]:
+            f, r, s = src.load(day, False)
+            values[96 * r + s] = f.congestion.to_numpy("d")
+        return values
 
-def refresh(run):
-    require_complete_period(run)
-    print("Kiểm tra mô hình và lịch sử trước khi đọc Gold")
-    restore(run)
-    left = run.days[0] - 7 * DAY
-    # Cần bảy ngày trước ngày đầu. Dữ liệu tháng 12 trước 16/12 đã ở local.
-    client = login()
-    data, history = read_gold(
-        run, client, left, run.days[-1], "refresh_" + run.period, 3_000_000_000
-    )
-    require(
-        history["meta"]["fields"] == [c for c in run.snapshot["meta"]["fields"] if c not in LABELS],
-        "Cột đầu vào Gold đã thay đổi",
-    )
-    split_file(data, run.root, left, run.days[-1], evaluation=False)
-    slots_new, day_check = clean_audit(data)
-    require(
-        len(day_check) == len(dates(left, run.days[-1]))
-        and all(
-            q.slot.min() < "02:00" and q.slot.max() >= "23:00" for _, q in slots_new.groupby("date")
-        ),
-        "Có ngày trống đầu hoặc cuối. Kiểm tra nguồn trước khi ghi.",
-    )
-    print(day_check[["date", "n", "zero_pct", "mean_congestion"]])
-    folder = run.out / run.period
-    folder.mkdir(parents=True, exist_ok=False)
-    # Hồ sơ và liên hệ cố định như bước kiểm chứng. Không đọc nhãn khi dự báo mới.
-    src = Days(
-        run.root,
-        dates(VALID, END) + dates(left, run.days[-1]),
-        History.keys(run.store / "profile.npz"),
-    )
-    prof = LevelHistory.load(run.store / "profile.npz", src.keys)
-    win = Window(src)
-    for d in dates(VALID, TEST - DAY):
-        win.append(d, src.grid(d))
-    links = past_links(src, win, TEST)
-    for d in dates(left, run.days[0] - DAY):
-        win.append(d, src.grid(d))
-    models = {}
-    for h in H:
-        for task in ["score", "now"]:
-            model = lgb.Booster(model_file=str(run.store / f"h{h}_{task}.txt"))
-            require(model.feature_name() == run.cols, "Thứ tự đặc trưng không khớp")
-            models[h, task] = model
-    created = pd.Timestamp.now(tz="UTC").floor("us")
-    items = []
-    for d in run.days:
-        f, r, s = src.load(d, labels=False, with_quality=True)
-        g = np.full(src.n * 96, np.nan, "f")
-        g[r * 96 + s] = f.congestion.to_numpy("f")
-        win.append(d, g)
-        base = extend_base(d, f, r, s, g, win, links)
-        cur = prof.at(d, r, s, 0)
+    current = observed(days[0])
+    for day in days:
+        f, r, s = src.load(day, labels=False, with_quality=True)
+        grid = current.astype("f")
+        window.append(day, grid)
+        base = extend_base(day, f, r, s, grid, window, links)
+        cur = prof.at(day, r, s, 0)
+        answers = {}
         for h in H:
-            v = make_features(d, r, s, h, base, win, prof, cur)
-            require(list(v) == run.cols, "Thứ tự đặc trưng khác lúc học")
-            p = np.empty(len(f), "d")
-            w = run.settings[h]["weight_score"]
-            for j in range(0, len(f), 70000):
-                end = min(j + 70000, len(f))
-                x = matrix(v, np.arange(j, end))
-                p[j:end] = np.clip(
-                    w * predict_booster(run, models[h, "score"], x, "score")
-                    + (1 - w) * predict_booster(run, models[h, "now"], x, "now"),
-                    0,
-                    1,
+            v = make_features(day, r, s, h, base, window, prof, cur)
+            pred = index_prediction(run, models, h, v)
+            answers[h] = {"Final_22": pred}
+            if scoring:
+                answers[h].update(
+                    giu_nguyen=f.congestion.to_numpy("d"), lich_su_22=v["hist"].astype("d")
                 )
-            items.append(save_forecast(run, f, d, h, p, folder, created))
-            del p, v
-        print(d, "đã lưu đủ 3 tầm")
-        del f, g, cur, base
+            del v
+        # Sau khi dự báo cả ba tầm mới tra số đo ở đích. Qua 28/12 chỉ xuất dự báo.
+        following = observed(day + DAY) if scoring or day < days[-1] else None
+        for h in H:
+            truth = lookup(current, following, r, s + h // 15) if scoring else None
+            yield day, h, f, answers[h], truth
+        current = following
+        del f, grid, base, cur, answers
         gc.collect()
+
+
+def new_day(run, day, write_bq=False):
+    """Đọc Gold sau khi kết thúc ngày. Dùng đúng checkpoint Final_22."""
+    require(day > END, "Các ngày đến 28/12 thuộc kỳ đã chốt")
+    cutoff = datetime.combine(day + DAY, time(8), tzinfo=VIETNAM)
+    require(datetime.now(VIETNAM) >= cutoff, f"Chờ Gold cập nhật sau {cutoff}")
+    restore(run)
+    hist = TRAIN_CACHES[1]
+    split_verified(run, (run.home / "data" / hist["file"], hist), VALID, TEST - DAY, False)
+    client = login()
+    path, source = read_gold(
+        run, client, day - 7 * DAY, day, "refresh_" + day.isoformat(), 3_000_000_000
+    )
+    slots, counts = clean_audit(path)
+    require(
+        len(counts) == 8
+        and all(
+            g.slot.min() < "02:00" and g.slot.max() >= "23:00" for _, g in slots.groupby("date")
+        ),
+        "Thiếu đầu hoặc cuối ngày. Kiểm tra Gold.",
+    )
+    # Ngày 29 cần 22/12 làm độ trễ. Giữ nguyên mốc 22/12 của bộ Final_22.
+    split_file(path, run.root, max(TEST, day - 7 * DAY), day, evaluation=False)
+    run.eval_version = "tv1_final22_refresh_v1"
+    stamp = pd.Timestamp.now(tz="UTC").floor("us")
+    folder = run.store.parent / ("forecast_" + run.runid) / day.isoformat()
+    folder.mkdir(parents=True, exist_ok=False)
+    for d, h, f, values, _ in forecast_days(run, [day]):
+        run.items.append(save_forecast(run, f, d, h, values["Final_22"], folder, stamp))
+    hashes = {x["file"]: checksum(folder / x["file"]) for x in run.items}
     write_json(
         folder / "complete.json",
         dict(
-            first=run.days[0],
-            last=run.days[-1],
+            first=day,
+            last=day,
+            created_at=stamp,
+            used=[day],
             model=run.signature,
-            used=run.days,
-            predictions=items,
+            model_version=run.version,
             eval_version=run.eval_version,
-            source=history,
+            source=source,
+            predictions=run.items,
+            sha256=hashes,
+            n_eval=0,
         ),
     )
-    return folder
-
-
-def predict(run, write_bq=False):
-    folder = locate(run) if run.evaluated or run.result else refresh(run)
-    print("Bộ dữ liệu đã chọn", folder)
-    preview = prepare_local(run, folder)
-    print("Đích", DST + ".predictions", "và " + DST + ".evaluation" if run.evaluated else "")
-    print("Ngày thay thế", ", ".join(map(str, run.days)))
+    print("Đã lưu", folder, run.version)
     if write_bq:
-        publish(run, preview)
-    else:
-        print("Chỉ xem trước. Chưa ghi BigQuery.")
-        print("Để dùng lại chính bộ này, chạy lại với --result", folder.parent.name, "--write-bq")
+        from .publish import append_day
+
+        print(
+            "TV4 chọn phiên bản mới nhất. Dữ liệu hiển thị sẽ chuyển sang đợt mới khi xuất lại CSV."
+        )
+        consent = input(f"Nhập GHI {day} để thêm ngày trống vào BigQuery. ").strip()
+        if consent == f"GHI {day}":
+            append_day(client, run, day, folder, hashes, stamp)
+            return folder
+    print("Chưa ghi BigQuery.")
     return folder
 
 
 def main(argv=None):
-    arg = parser("Dùng lại các dự báo đã chấm hoặc dự báo ngày mới bằng mô hình đã lưu")
-    arg.add_argument(
-        "--period", choices=PERIODS, required=True, help="Kỳ theo ngày gốc tại Việt Nam"
+    arg = parser("Kiểm tra dự báo đã lưu hoặc tạo dự báo ngày mới. Không học lại.")
+    which = arg.add_mutually_exclusive_group()
+    which.add_argument(
+        "--period", choices=["23_28", "29"], help="Mặc định kiểm tra bộ 23_28 đã lưu"
     )
-    arg.add_argument("--result", default="", help="Tên thư mục cha của bộ kết quả đã có trên Drive")
-    arg.add_argument(
-        "--write-bq",
-        action="store_true",
-        help="Thay dự báo của những ngày đã chọn. Mặc định chỉ xem trước.",
+    which.add_argument(
+        "--date", type=date.fromisoformat, help="Ngày gốc sau kỳ đã chốt, dạng YYYY-MM-DD"
+    )
+    arg.add_argument("--result", help="Tên dashboard_... cho kỳ 23_28")
+    mode = arg.add_mutually_exclusive_group()
+    mode.add_argument("--write-bq", action="store_true", help="Ghi có xác nhận")
+    mode.add_argument(
+        "--verify-bq", action="store_true", help="Đối chiếu BigQuery kỳ 23_28, chỉ đọc"
     )
     args = arg.parse_args(argv)
-    with session(args, args.period) as run:
-        return predict(run, args.write_bq)
+    with session(args.work) as run:
+        if args.date or args.period == "29":
+            if args.result or args.verify_bq:
+                arg.error("--result và --verify-bq chỉ dùng cho 23_28")
+            return new_day(run, args.date or END + DAY, args.write_bq)
+        from .publish import process
+
+        process(run, args.result or RESULT, verify_bq=args.verify_bq, write_bq=args.write_bq)
 
 
 if __name__ == "__main__":
